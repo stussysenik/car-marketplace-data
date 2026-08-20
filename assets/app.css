@@ -1,0 +1,39 @@
+/* Minimal seam over Tachyons. Token-aligned; no hex literals outside the theme. */
+:root {
+  --bg: #11151c;
+  --surface: rgba(255,255,255,0.04);
+  --surface2: rgba(255,255,255,0.06);
+  --border: #2a313c;
+  --border-strong: #3a4252;
+  --text: #e6e9ef;
+  --text-dim: #9aa3b2;
+  --text-faint: #6b7280;
+  --accent: #4ade80;
+  --accent-hover: #22c55e;
+  --danger: #f87171;
+}
+
+body { background: var(--bg); color: var(--text); }
+
+.near-black { background: var(--bg) !important; }
+.near-white { color: var(--text) !important; }
+.bg-white-05 { background: var(--surface) !important; }
+.bg-white-02 { background: var(--surface2) !important; }
+.bg-white-10:hover { background: var(--surface2) !important; }
+.accent-color { color: var(--accent) !important; }
+.bg-accent-dark { background: rgba(74,222,128,0.08) !important; }
+.b--accent { border-color: var(--accent) !important; }
+.b--dark-gray { border-color: var(--border) !important; }
+.gray { color: var(--text-faint) !important; }
+.silver { color: var(--text-dim) !important; }
+.bg-black-90 { background: rgba(0,0,0,0.4) !important; }
+.green { color: var(--accent) !important; }
+.yellow { color: #fbbf24 !important; }
+.red { color: var(--danger) !important; }
+
+/* htmx loading indicator */
+.htmx-indicator { display: none; }
+.htmx-request .htmx-indicator { display: block; }
+.htmx-request.htmx-indicator { display: block; }
+
+.transition { transition: background 120ms ease; }

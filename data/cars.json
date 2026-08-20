@@ -1,0 +1,199 @@
+{
+  "source": "Hand-sourced estimates for Prague, CZK. NOT LIVE DATA — seed dataset for demo. Repair costs are researched estimates; longevity is model-derived from known reliability, not per-VIN history.",
+  "currency": "CZK",
+  "target_km": 200000,
+  "cars": [
+    {
+      "id": "lexus-rx350-2012-manual",
+      "make": "Lexus", "model": "RX350", "year": 2012, "mileage_km": 148000,
+      "price_czk": 315000, "fuel": "petrol", "transmission": "manual",
+      "trim": "350 AWD",
+      "timeless": true, "timeless_note": "Toyota ULEV V6, timing chain, legendary 2GR-FE. Built to be maintained.",
+      "longevity_score": 94,
+      "avg_annual_repair_czk": 11000,
+      "common_failures": [
+        {"part": "Water pump", "trigger_km": 150000, "cost_czk": 9000},
+        {"part": "Front suspension bushings", "trigger_km": 160000, "cost_czk": 7000},
+        {"part": "Catalytic converter (wear)", "trigger_km": 190000, "cost_czk": 18000},
+        {"part": "Brake pads + rotors (full set)", "trigger_km": 155000, "cost_czk": 9000},
+        {"part": "Oxygen sensor", "trigger_km": 170000, "cost_czk": 4000}
+      ]
+    },
+    {
+      "id": "infiniti-fx35-2005",
+      "make": "Infiniti", "model": "FX35", "year": 2005, "mileage_km": 172000,
+      "price_czk": 195000, "fuel": "petrol", "transmission": "automatic",
+      "trim": "35 AWD",
+      "timeless": true, "timeless_note": "VK45DE V8 — overbuilt, smooth, shares DNA with Nissan Patrol/Armada race engines.",
+      "longevity_score": 88,
+      "avg_annual_repair_czk": 16000,
+      "common_failures": [
+        {"part": "Fuel pump", "trigger_km": 175000, "cost_czk": 11000},
+        {"part": "Air suspension strut (if equipped)", "trigger_km": 180000, "cost_czk": 22000},
+        {"part": "Camshaft position sensor", "trigger_km": 185000, "cost_czk": 5000},
+        {"part": "Brake pads + rotors (full set)", "trigger_km": 178000, "cost_czk": 10000},
+        {"part": "Transmission service (full)", "trigger_km": 180000, "cost_czk": 12000}
+      ]
+    },
+    {
+      "id": "acura-tl-2007-manual",
+      "make": "Acura", "model": "TL", "year": 2007, "mileage_km": 165000,
+      "price_czk": 185000, "fuel": "petrol", "transmission": "manual",
+      "trim": "3.2 6MT",
+      "timeless": true, "timeless_note": "J-series V6 + manual — one of Honda's most bulletproof drivetrains.",
+      "longevity_score": 91,
+      "avg_annual_repair_czk": 12000,
+      "common_failures": [
+        {"part": "Clutch kit", "trigger_km": 175000, "cost_czk": 14000},
+        {"part": "Timing belt + water pump", "trigger_km": 160000, "cost_czk": 14000},
+        {"part": "Motor mounts (set of 3)", "trigger_km": 180000, "cost_czk": 9000},
+        {"part": "Brake pads + rotors (full set)", "trigger_km": 170000, "cost_czk": 8000},
+        {"part": "Window regulators (rear)", "trigger_km": 185000, "cost_czk": 5000}
+      ]
+    },
+    {
+      "id": "toyota-landcruiser-2005",
+      "make": "Toyota", "model": "Land Cruiser", "year": 2005, "mileage_km": 188000,
+      "price_czk": 480000, "fuel": "diesel", "transmission": "manual",
+      "trim": "1HD-FTE 4.2",
+      "timeless": true, "timeless_note": "1HD-FTE — the diesel that laughs at 200k. Designed for half a million km.",
+      "longevity_score": 97,
+      "avg_annual_repair_czk": 18000,
+      "common_failures": [
+        {"part": "Turbocharger (rebuild)", "trigger_km": 200000, "cost_czk": 25000},
+        {"part": "Clutch kit (heavy duty)", "trigger_km": 195000, "cost_czk": 18000},
+        {"part": "Front axle seals + wheel bearings", "trigger_km": 195000, "cost_czk": 14000},
+        {"part": "Leaf spring bushings", "trigger_km": 200000, "cost_czk": 10000},
+        {"part": "Injection pump service", "trigger_km": 210000, "cost_czk": 20000}
+      ]
+    },
+    {
+      "id": "honda-civic-2014-manual",
+      "make": "Honda", "model": "Civic", "year": 2014, "mileage_km": 135000,
+      "price_czk": 225000, "fuel": "petrol", "transmission": "manual",
+      "trim": "1.8 i-VTEC",
+      "timeless": true, "timeless_note": "R18 engine — simple, timing chain, no turbo. The definition of maintainable.",
+      "longevity_score": 92,
+      "avg_annual_repair_czk": 9000,
+      "common_failures": [
+        {"part": "Brakes (pads+rotors all)", "trigger_km": 145000, "cost_czk": 7000},
+        {"part": "CV axle boots", "trigger_km": 160000, "cost_czk": 5000},
+        {"part": "Catalytic converter", "trigger_km": 195000, "cost_czk": 15000},
+        {"part": "Struts (front pair)", "trigger_km": 175000, "cost_czk": 10000},
+        {"part": "Oxygen sensor", "trigger_km": 180000, "cost_czk": 4000}
+      ]
+    },
+    {
+      "id": "skoda-octavia-2016",
+      "make": "Škoda", "model": "Octavia", "year": 2016, "mileage_km": 142000,
+      "price_czk": 245000, "fuel": "petrol", "transmission": "manual",
+      "trim": "1.4 TSI",
+      "timeless": false, "timeless_note": null,
+      "longevity_score": 78,
+      "avg_annual_repair_czk": 14000,
+      "common_failures": [
+        {"part": "Turbocharger (carbon/actuator)", "trigger_km": 155000, "cost_czk": 18000},
+        {"part": "Timing belt + water pump", "trigger_km": 150000, "cost_czk": 12000},
+        {"part": "Coil pack + spark plugs", "trigger_km": 160000, "cost_czk": 6000},
+        {"part": "DSG service (if auto) / Clutch (if manual)", "trigger_km": 160000, "cost_czk": 12000},
+        {"part": "Brake pads + rotors (full)", "trigger_km": 148000, "cost_czk": 8000}
+      ]
+    },
+    {
+      "id": "vw-passat-2015-dsg",
+      "make": "Volkswagen", "model": "Passat", "year": 2015, "mileage_km": 158000,
+      "price_czk": 235000, "fuel": "diesel", "transmission": "automatic",
+      "trim": "2.0 TDI DSG",
+      "timeless": false, "timeless_note": null,
+      "longevity_score": 65,
+      "avg_annual_repair_czk": 24000,
+      "common_failures": [
+        {"part": "DSG mechatronic unit", "trigger_km": 170000, "cost_czk": 45000},
+        {"part": "EGR valve + cooler clean/replace", "trigger_km": 160000, "cost_czk": 14000},
+        {"part": "DPF (diesel particulate filter)", "trigger_km": 175000, "cost_czk": 25000},
+        {"part": "Dual-mass flywheel + clutch", "trigger_km": 165000, "cost_czk": 28000},
+        {"part": "Turbocharger", "trigger_km": 185000, "cost_czk": 30000}
+      ]
+    },
+    {
+      "id": "bmw-335i-2010-n54",
+      "make": "BMW", "model": 335, "year": 2010, "mileage_km": 152000,
+      "price_czk": 265000, "fuel": "petrol", "transmission": "automatic",
+      "trim": "335i N54",
+      "timeless": false, "timeless_note": null,
+      "longevity_score": 58,
+      "avg_annual_repair_czk": 35000,
+      "common_failures": [
+        {"part": "High-pressure fuel pump (HPFP)", "trigger_km": 155000, "cost_czk": 22000},
+        {"part": "Turbo wastegate rattle / replacement", "trigger_km": 160000, "cost_czk": 35000},
+        {"part": "Injectors (N54)", "trigger_km": 155000, "cost_czk": 28000},
+        {"part": "Oil filter housing gasket leak", "trigger_km": 150000, "cost_czk": 8000},
+        {"part": "Water pump (electric)", "trigger_km": 165000, "cost_czk": 14000}
+      ]
+    },
+    {
+      "id": "toyota-camry-2015",
+      "make": "Toyota", "model": "Camry", "year": 2015, "mileage_km": 125000,
+      "price_czk": 320000, "fuel": "petrol", "transmission": "automatic",
+      "trim": "2.5",
+      "timeless": true, "timeless_note": "2AR-FE — the appliance that never quits. Best-selling for a reason.",
+      "longevity_score": 93,
+      "avg_annual_repair_czk": 9000,
+      "common_failures": [
+        {"part": "Brakes (pads+rotors all)", "trigger_km": 140000, "cost_czk": 7000},
+        {"part": "Water pump", "trigger_km": 160000, "cost_czk": 8000},
+        {"part": "Catalytic converter", "trigger_km": 195000, "cost_czk": 16000},
+        {"part": "Struts (front pair)", "trigger_km": 170000, "cost_czk": 10000},
+        {"part": "Oxygen sensor", "trigger_km": 180000, "cost_czk": 4000}
+      ]
+    },
+    {
+      "id": "mazda-3-2015-manual",
+      "make": "Mazda", "model": 3, "year": 2015, "mileage_km": 138000,
+      "price_czk": 215000, "fuel": "petrol", "transmission": "manual",
+      "trim": "2.0 Skyactiv-G",
+      "timeless": true, "timeless_note": "Skyactiv-G + manual — timing chain, no turbo, Honda-tier reliability.",
+      "longevity_score": 89,
+      "avg_annual_repair_czk": 10000,
+      "common_failures": [
+        {"part": "Brakes (pads+rotors all)", "trigger_km": 150000, "cost_czk": 7000},
+        {"part": "Front suspension bushings", "trigger_km": 165000, "cost_czk": 7000},
+        {"part": "Catalytic converter", "trigger_km": 195000, "cost_czk": 16000},
+        {"part": "Struts (front pair)", "trigger_km": 175000, "cost_czk": 10000},
+        {"part": "Oxygen sensor", "trigger_km": 180000, "cost_czk": 4000}
+      ]
+    },
+    {
+      "id": "kia-sportage-2017",
+      "make": "Kia", "model": "Sportage", "year": 2017, "mileage_km": 118000,
+      "price_czk": 285000, "fuel": "diesel", "transmission": "manual",
+      "trim": "1.7 CRDi",
+      "timeless": false, "timeless_note": null,
+      "longevity_score": 75,
+      "avg_annual_repair_czk": 15000,
+      "common_failures": [
+        {"part": "EGR valve", "trigger_km": 140000, "cost_czk": 10000},
+        {"part": "DPF", "trigger_km": 170000, "cost_czk": 22000},
+        {"part": "Dual-mass flywheel + clutch", "trigger_km": 150000, "cost_czk": 24000},
+        {"part": "Turbocharger", "trigger_km": 180000, "cost_czk": 28000},
+        {"part": "Brake pads + rotors (full)", "trigger_km": 130000, "cost_czk": 8000}
+      ]
+    },
+    {
+      "id": "mercedes-e220-2012",
+      "make": "Mercedes-Benz", "model": "E-Class", "year": 2012, "mileage_km": 168000,
+      "price_czk": 295000, "fuel": "diesel", "transmission": "automatic",
+      "trim": "E220 CDI",
+      "timeless": false, "timeless_note": null,
+      "longevity_score": 68,
+      "avg_annual_repair_czk": 28000,
+      "common_failures": [
+        {"part": "Air suspension strut (Airmatic, rear)", "trigger_km": 175000, "cost_czk": 28000},
+        {"part": "Turbocharger", "trigger_km": 180000, "cost_czk": 32000},
+        {"part": "EGR valve", "trigger_km": 170000, "cost_czk": 14000},
+        {"part": "7G-Tronic conductor plate", "trigger_km": 175000, "cost_czk": 20000},
+        {"part": "Diesel particulate filter", "trigger_km": 190000, "cost_czk": 26000}
+      ]
+    }
+  ]
+}
