@@ -8,23 +8,21 @@
 ob_start();
 ?>
 
-<section class="mb5">
-  <h1 class="f1 fw7 mb2">OpenSpec</h1>
-  <p class="f4 gray measure-wide">
-    Specs and changes — the product's decision log. Every capability spec
-    and every change proposal, design, and task list, browsable.
-  </p>
+<section class="section--tight">
+  <h1>OpenSpec</h1>
+  <p>Specs and changes — the product's decision log. Every capability spec
+  and every change proposal, design, and task list, browsable.</p>
 </section>
 
 <!-- Specs -->
 <?php if (!empty($index['specs'])): ?>
-<section class="mb5">
-  <h2 class="f3 fw7 mb3 bb b--dark-gray pb2">Capability Specs</h2>
-  <div class="flex flex-wrap gap3">
+<section class="u-mb-5">
+  <h2 class="u-mb-3" style="border-bottom:1px solid var(--border);padding-bottom:var(--space-3)">Capability Specs</h2>
+  <div class="u-flex u-flex-wrap u-gap-3">
     <?php foreach ($index['specs'] as $s): ?>
-      <div class="bg-white-05 br3 pa4 w-100">
-        <h3 class="f4 fw7 accent-color mb2"><?= htmlspecialchars($s['capability']) ?></h3>
-        <a href="<?= htmlspecialchars($s['path']) ?>" class="link silver f6 hover-white">
+      <div class="surface" style="padding:var(--space-4);flex:1;min-width:200px">
+        <h3 class="fw6 u-mb-1"><?= htmlspecialchars($s['capability']) ?></h3>
+        <a href="<?= htmlspecialchars($s['path']) ?>" class="text-xs" style="color:var(--text-tertiary)">
           <?= htmlspecialchars($s['path']) ?>
         </a>
       </div>
@@ -35,83 +33,83 @@ ob_start();
 
 <!-- Changes -->
 <section>
-  <h2 class="f3 fw7 mb3 bb b--dark-gray pb2">
+  <h2 class="u-mb-3" style="border-bottom:1px solid var(--border);padding-bottom:var(--space-3)">
     Changes
-    <span class="f6 gray ml2"><?= count($index['changes']) ?> total</span>
+    <span class="text-xs" style="color:var(--text-tertiary)"><?= count($index['changes']) ?> total</span>
   </h2>
 
   <?php if (empty($index['changes'])): ?>
-    <p class="gray">No changes yet. Start one with <code class="bg-white-10 ph2 pv1 br2">/opsx:new</code>.</p>
+    <p class="text-tertiary">No changes yet.</p>
   <?php endif; ?>
 
   <?php foreach ($index['changes'] as $ch): ?>
-    <article class="bg-white-05 br3 pa4 mb4">
+    <article class="surface u-mb-4" style="padding:var(--space-5)">
       <!-- Header -->
-      <div class="flex items-center justify-between mb3">
+      <div class="u-flex u-flex-between u-mb-3">
         <div>
-          <h3 class="f3 fw7 near-white"><?= htmlspecialchars($ch['name']) ?></h3>
-          <div class="f6 gray mt1">
+          <h3 class="fw6 u-mb-1"><?= htmlspecialchars($ch['name']) ?></h3>
+          <div class="text-xs" style="color:var(--text-tertiary)">
             <?= htmlspecialchars($ch['created'] ?? 'no date') ?>
             <?php if ($ch['schema']): ?>
-              · <span class="silver"><?= htmlspecialchars($ch['schema']) ?></span>
+              · <span style="color:var(--text-secondary)"><?= htmlspecialchars($ch['schema']) ?></span>
             <?php endif; ?>
           </div>
         </div>
         <?php
-        $statusClass = match ($ch['status']) {
-            'done'        => 'accent-color',
-            'in-progress' => 'yellow',
-            'planned'     => 'gray',
+        $statusColor = match ($ch['status']) {
+            'done'        => 'var(--success)',
+            'in-progress' => 'var(--warning)',
+            'planned'     => 'var(--text-tertiary)',
         };
         ?>
-        <span class="f6 <?= $statusClass ?> bb b--<?= $statusClass ?> pb1">
+        <span class="text-xs" style="color:<?= $statusColor ?>;border-bottom:1px solid <?= $statusColor ?>;padding-bottom:2px">
           <?= htmlspecialchars($ch['status']) ?>
         </span>
       </div>
 
       <!-- Artifact navigation: click to expand inline -->
-      <div class="flex flex-wrap gap3 mb3">
+      <div class="u-flex u-flex-wrap u-gap-2 u-mb-3">
         <?php if ($ch['proposal']): ?>
-          <a href="#"
+          <button type="button"
              hx-get="/api/openspecs?artifact=proposal&change=<?= urlencode($ch['slug']) ?>"
              hx-target="#artifacts-<?= md5($ch['slug']) ?>"
              hx-swap="innerHTML"
-             class="link f6 ba b--dark-gray br2 ph2 pv1 hover-bg-white-10">
+             class="filter-chip">
             proposal
-          </a>
+          </button>
         <?php endif; ?>
         <?php if ($ch['design']): ?>
-          <a href="#"
+          <button type="button"
              hx-get="/api/openspecs?artifact=design&change=<?= urlencode($ch['slug']) ?>"
              hx-target="#artifacts-<?= md5($ch['slug']) ?>"
              hx-swap="innerHTML"
-             class="link f6 ba b--dark-gray br2 ph2 pv1 hover-bg-white-10">
+             class="filter-chip">
             design
-          </a>
+          </button>
         <?php endif; ?>
         <?php if ($ch['tasks']): ?>
-          <a href="#"
+          <button type="button"
              hx-get="/api/openspecs?artifact=tasks&change=<?= urlencode($ch['slug']) ?>"
              hx-target="#artifacts-<?= md5($ch['slug']) ?>"
              hx-swap="innerHTML"
-             class="link f6 ba b--dark-gray br2 ph2 pv1 hover-bg-white-10">
+             class="filter-chip">
             tasks
-          </a>
+          </button>
         <?php endif; ?>
         <?php foreach ($ch['specs'] as $sp): ?>
-          <a href="#"
+          <button type="button"
              hx-get="/api/openspecs?artifact=spec&change=<?= urlencode($ch['slug']) ?>&cap=<?= urlencode($sp['capability']) ?>"
              hx-target="#artifacts-<?= md5($ch['slug']) ?>"
              hx-swap="innerHTML"
-             class="link f6 ba b--accent br2 ph2 pv1 hover-bg-white-10 accent-color">
+             class="filter-chip filter-chip--active">
             spec: <?= htmlspecialchars($sp['capability']) ?>
-          </a>
+          </button>
         <?php endforeach; ?>
       </div>
 
       <!-- Artifact content target -->
-      <div id="artifacts-<?= md5($ch['slug']) ?>" class="pt3 bt b--dark-gray">
-        <p class="f6 gray">Click an artifact above to read it.</p>
+      <div id="artifacts-<?= md5($ch['slug']) ?>" style="border-top:1px solid var(--border);padding-top:var(--space-4)">
+        <p class="text-xs" style="color:var(--text-tertiary)">Click an artifact above to read it.</p>
       </div>
     </article>
   <?php endforeach; ?>

@@ -19,14 +19,18 @@ seed_from_json();
 
 // --- Environment-aware config -----------------------------------------
 
-function app_url(): string
-{
-    return rtrim(getenv('APP_URL') ?: '', '/');
+if (!function_exists('app_url')) {
+    function app_url(): string
+    {
+        return rtrim(getenv('APP_URL') ?: '', '/');
+    }
 }
 
-function site_url(string $path): string
-{
-    return app_url() . '/' . ltrim($path, '/');
+if (!function_exists('site_url')) {
+    function site_url(string $path): string
+    {
+        return app_url() . '/' . ltrim($path, '/');
+    }
 }
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -121,9 +125,24 @@ function filters_from_request(): array
     return $f;
 }
 
+function get_sorted_filtered_cars(): array
+{
+    $f = filters_from_request();
+    $sort = $_GET['sort'] ?? 'longevity';
+    $dir = in_array($sort, ['price_asc']) ? 'asc' : 'desc';
+    $sortBy = match ($sort) {
+        'price_asc', 'price_desc' => 'price',
+        'distance' => 'distance',
+        'value' => 'value',
+        'newest' => 'newest',
+        default => 'longevity',
+    };
+    return sort_cars(filter_cars(load_cars(), $f), $sortBy, $dir);
+}
+
 function api_list(): void
 {
-    $cars = sort_cars(filter_cars(load_cars(), filters_from_request()), 'longevity', 'desc');
+    $cars = get_sorted_filtered_cars();
     json([
         'count' => count($cars),
         'cars'  => array_map('api_car_summary', $cars),
@@ -238,7 +257,7 @@ function markdown_html(string $md): string
         // horizontal rule
         if (preg_match('/^---+$/', $trimmed)) {
             if ($inList) { $html .= '</ul>'; $inList = false; }
-            $html .= '<hr class="bt b--dark-gray mv3">';
+            $html .= '<hr style="border:none;border-top:1px solid var(--border);margin:var(--space-4) 0">';
             continue;
         }
 
@@ -248,7 +267,7 @@ function markdown_html(string $md): string
             $level = strlen($m[1]);
             $text = htmlspecialchars($m[2]);
             $tag = 'h' . $level;
-            $class = $level <= 2 ? 'f4 fw7 near-white mt4 mb2' : 'f5 fw7 near-white mt3 mb2';
+            $class = $level <= 2 ? 'fw6 u-mt-4 u-mb-2' : 'fw5 u-mt-3 u-mb-2';
             $html .= "<{$tag} class=\"{$class}\">{$text}</{$tag}>";
             continue;
         }
@@ -256,31 +275,31 @@ function markdown_html(string $md): string
         // blockquote
         if (preg_match('/^>\s?(.+)$/', $trimmed, $m)) {
             if ($inList) { $html .= '</ul>'; $inList = false; }
-            $html .= '<blockquote class="bl b--accent pl3 pl4-l mv3 silver">' . inline($m[1]) . '</blockquote>';
+            $html .= '<blockquote class="surface--callout text-secondary u-mb-3">' . inline($m[1]) . '</blockquote>';
             continue;
         }
 
         // checkbox list item (tasks)
         if (preg_match('/^- \[([ x])\]\s+(.+)$/', $trimmed, $m)) {
-            if (!$inList) { $html .= '<ul class="list pl0 mv2">'; $inList = true; }
+            if (!$inList) { $html .= '<ul style="list-style:none;padding:0;margin:var(--space-2) 0">'; $inList = true; }
             $checked = $m[1] === 'x';
             $icon = $checked ? '☑' : '☐';
-            $class = $checked ? 'gray strike' : 'near-white';
-            $html .= "<li class=\"{$class} pv1\"><span class=\"mr2\">{$icon}</span>" . inline($m[2]) . '</li>';
+            $style = $checked ? 'color:var(--text-tertiary);text-decoration:line-through;padding:4px 0;' : 'color:var(--text);padding:4px 0;';
+            $html .= "<li style=\"{$style}\"><span style=\"margin-right:var(--space-2)\">{$icon}</span>" . inline($m[2]) . '</li>';
             continue;
         }
 
         // unordered list item
         if (preg_match('/^[-*]\s+(.+)$/', $trimmed, $m)) {
-            if (!$inList) { $html .= '<ul class="list pl0 mv2">'; $inList = true; }
-            $html .= '<li class="near-white pv1">• ' . inline($m[1]) . '</li>';
+            if (!$inList) { $html .= '<ul style="list-style:disc;padding-left:var(--space-4);margin:var(--space-2) 0">'; $inList = true; }
+            $html .= '<li style="color:var(--text);padding:2px 0">' . inline($m[1]) . '</li>';
             continue;
         }
 
         // ordered list
         if (preg_match('/^\d+\.\s+(.+)$/', $trimmed, $m)) {
-            if (!$inList) { $html .= '<ol class="list pl0 mv2">'; $inList = true; }
-            $html .= '<li class="near-white pv1">' . inline($m[1]) . '</li>';
+            if (!$inList) { $html .= '<ol style="padding-left:var(--space-4);margin:var(--space-2) 0">'; $inList = true; }
+            $html .= '<li style="color:var(--text);padding:2px 0">' . inline($m[1]) . '</li>';
             continue;
         }
 
@@ -291,7 +310,7 @@ function markdown_html(string $md): string
 
         // paragraph
         if ($inList) { $html .= '</ul>'; $inList = false; }
-        $html .= '<p class="lh-copy near-white mv2">' . inline($line) . '</p>';
+        $html .= '<p class="u-mb-2 text-secondary">' . inline($line) . '</p>';
     }
     if ($inList) $html .= '</ul>';
 
@@ -302,9 +321,9 @@ function markdown_html(string $md): string
 function inline(string $text): string
 {
     $text = htmlspecialchars($text);
-    $text = preg_replace('/`([^`]+)`/', '<code class="bg-white-10 ph1 br2 f6">$1</code>', $text);
-    $text = preg_replace('/\*\*(.+?)\*\*/', '<strong class="near-white">$1</strong>', $text);
-    $text = preg_replace('/\[([^\]]+)\]\(([^\)]+)\)/', '<a href="$2" class="accent-color link hover-white">$1</a>', $text);
+    $text = preg_replace('/`([^`]+)`/', '<code class="mono" style="background:var(--surface-2);padding:2px 6px;border-radius:var(--radius)">$1</code>', $text);
+    $text = preg_replace('/\*\*(.+?)\*\*/', '<strong style="color:var(--text)">$1</strong>', $text);
+    $text = preg_replace('/\[([^\]]+)\]\(([^\)]+)\)/', '<a href="$2" style="color:var(--accent);text-decoration:underline">$1</a>', $text);
     return $text;
 }
 
@@ -320,7 +339,11 @@ function json(array $payload, int $code = 200): void
 
 function page_home(): void
 {
-    $cars = sort_cars(filter_cars(load_cars(), filters_from_request()), 'longevity', 'desc');
+    $cars = get_sorted_filtered_cars();
+    if (isset($_SERVER['HTTP_HX_REQUEST']) || isset($_GET['partial'])) {
+        echo render_feed_results($cars);
+        return;
+    }
     $facets = car_facets(load_cars());
     $f = filters_from_request();
     require __DIR__ . '/views/home.php';
@@ -366,7 +389,7 @@ function page_health(): void
     }
 }
 
-function api_analytics(): void
+function get_analytics_data(): array
 {
     $db = seed_and_get_db();
 
@@ -405,7 +428,7 @@ function api_analytics(): void
         ORDER BY value_score DESC LIMIT 10
     ')->fetchAll();
 
-    json([
+    return [
         'overview' => [
             'total_cars' => $totalCars,
             'avg_price_czk' => $avgPrice,
@@ -417,7 +440,12 @@ function api_analytics(): void
         'common_repairs' => $commonRepairs,
         'longevity_by_make' => $longevityByMake,
         'best_value' => $bestValue,
-    ]);
+    ];
+}
+
+function api_analytics(): void
+{
+    json(get_analytics_data());
 }
 
 function api_repair_items(string $carId): void
@@ -452,10 +480,7 @@ function api_repair_items(string $carId): void
 
 function page_analytics(): void
 {
+    $data = get_analytics_data();
     $title = 'Market Analytics — Timeless';
-    $content = ob_get_clean(); // clear any previous buffer
-    ob_start();
     require __DIR__ . '/views/analytics.php';
-    $content = ob_get_clean();
-    require __DIR__ . '/views/layout.php';
 }

@@ -21,6 +21,7 @@
       <a href="/" class="site-logo">timeless<span>.</span></a>
       <nav class="site-nav">
         <a href="/analytics">analytics</a>
+        <a href="/openspecs">specs</a>
         <a href="/api/cars">api</a>
         <a href="/health">health</a>
         <button class="theme-toggle" onclick="var h=document.documentElement,t=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',t);localStorage.setItem('theme',t)" aria-label="Toggle theme">◐</button>

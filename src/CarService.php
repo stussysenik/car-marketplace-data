@@ -353,3 +353,133 @@ function last_scrape_at(): ?string
     $row = $db->query("SELECT finished_at FROM scrape_log WHERE status = 'success' ORDER BY finished_at DESC LIMIT 1")->fetch();
     return $row ? $row['finished_at'] : null;
 }
+
+// ── UI Helpers ──────────────────────────────────────────
+
+function time_ago(string $dt): string
+{
+    if ($dt === 'now' || empty($dt)) return 'just now';
+    $diff = time() - strtotime($dt);
+    if ($diff < 3600) return max(1, floor($diff / 60)) . 'm ago';
+    if ($diff < 86400) return floor($diff / 3600) . 'h ago';
+    return floor($diff / 86400) . 'd ago';
+}
+
+function score_ring(int $score, string $size = ''): string
+{
+    $cls = $size ? "score-ring score-ring--{$size}" : 'score-ring';
+    $radius = 14;
+    $circumference = 2 * M_PI * $radius;
+    $offset = $circumference - ($score / 100) * $circumference;
+    $color = $score >= 85 ? 'var(--success)' : ($score >= 70 ? 'var(--warning)' : 'var(--danger)');
+    return '<span class="' . $cls . '"><svg viewBox="0 0 32 32"><circle class="score-ring__track" cx="16" cy="16" r="' . $radius . '"/><circle class="score-ring__fill" cx="16" cy="16" r="' . $radius . '" stroke="' . $color . '" stroke-dasharray="' . $circumference . '" stroke-dashoffset="' . $offset . '"/></svg><span class="score-ring__label">' . $score . '</span></span>';
+}
+
+function market_badge(?array $m): string
+{
+    if (!$m) return '';
+    $pct = $m['price_vs_market_pct'];
+    $cls = $pct > 5 ? 'badge--above' : ($pct < -5 ? 'badge--below' : 'badge--market');
+    $label = $pct > 5 ? '+' . $pct . '%' : ($pct < -5 ? $pct . '%' : 'market');
+    return '<span class="badge ' . $cls . '">' . $label . '</span>';
+}
+
+function next_urgency(array $car): string
+{
+    $current = $car['mileage_km'];
+    $due = null;
+    foreach ($car['common_failures'] as $f) {
+        if ($f['trigger_km'] > $current) { $due = $f; break; }
+    }
+    if (!$due) return '';
+    $kmLeft = $due['trigger_km'] - $current;
+    if ($kmLeft < 5000) {
+        return '<span class="tag tag--danger">⚠ ' . htmlspecialchars($due['part']) . ' @ ' . number_format($due['trigger_km']) . ' km</span>';
+    }
+    if ($kmLeft < 15000) {
+        return '<span class="tag tag--warning">⚠ ' . htmlspecialchars($due['part']) . ' @ ' . number_format($due['trigger_km']) . ' km</span>';
+    }
+    return '<span class="tag">⚠ ' . htmlspecialchars($due['part']) . ' @ ' . number_format($due['trigger_km']) . ' km</span>';
+}
+
+function feed_row(array $c): string
+{
+    $market = market_badge($c['market']);
+    $urgency = next_urgency($c);
+    $trivial = ($c['timeless'] ?? false) ? '<span class="tag tag--timeless">TIMELESS</span>' : '';
+    $dist = isset($c['_distance_km']) ? '<span class="tag">📍 ' . $c['_distance_km'] . ' km</span>' : '';
+    $ring = score_ring($c['longevity_score'], 'sm');
+    return '
+    <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '" class="feed-row surface--hover">
+      <div class="feed-row__main">
+        <div class="u-flex u-flex-center u-gap-3">
+          ' . $ring . '
+          <div>
+            <div class="u-flex u-flex-center u-gap-2">
+              <span class="feed-row__title">' . (int)$c['year'] . ' ' . htmlspecialchars($c['make'] . ' ' . $c['model']) . '</span>
+              ' . $trivial . '
+            </div>
+            <div class="feed-row__meta u-mt-1">' . htmlspecialchars($c['trim'] ?? '') . ' · ' . number_format($c['mileage_km']) . ' km · ' . $c['transmission'] . ' · ' . $c['fuel'] . '</div>
+          </div>
+        </div>
+        <div class="u-mt-2">' . $urgency . $dist . '</div>
+      </div>
+      <div class="u-flex u-flex-center u-gap-3">
+        ' . $market . '
+        <span class="text-sm text-tertiary">' . ($c['market']['total_listings'] ?? 0) . ' listed</span>
+      </div>
+      <div class="feed-row__stats">
+        <div class="feed-row__price">' . number_format($c['price_czk']) . ' Kč</div>
+        <div class="text-tertiary">' . number_format($c['avg_annual_repair_czk']) . ' Kč/yr repairs</div>
+      </div>
+    </a>';
+}
+
+function feed_card(array $c): string
+{
+    $img = $c['image_url'] ?? null;
+    $initials = htmlspecialchars(mb_substr($c['make'],0,1) . mb_substr(explode(' ',$c['model'])[0] ?? '',0,1));
+    $imgDiv = $img
+        ? '<div class="feed-card__image"><img src="' . htmlspecialchars($img) . '" alt="" loading="lazy"></div>'
+        : '<div class="feed-card__image">' . $initials . '</div>';
+    $trivial = ($c['timeless'] ?? false) ? '<span class="tag tag--timeless">TIMELESS</span>' : '';
+    $ring = score_ring($c['longevity_score'], 'sm');
+    return '
+    <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '" class="feed-card surface--hover">
+      ' . $imgDiv . '
+      <div class="feed-card__body">
+        <div class="u-flex u-flex-between u-mb-2">
+          <div class="u-flex u-flex-center u-gap-2">
+            ' . $ring . '
+            <span class="feed-card__title">' . (int)$c['year'] . ' ' . htmlspecialchars($c['make'] . ' ' . $c['model']) . '</span>
+          </div>
+          ' . $trivial . '
+        </div>
+        <div class="feed-card__meta">' . number_format($c['mileage_km']) . ' km · ' . $c['transmission'] . ' · ' . $c['fuel'] . '</div>
+        <div class="feed-card__footer">
+          <span class="u-text-mono feed-card__price">' . number_format($c['price_czk']) . ' Kč</span>
+          <span class="text-tertiary text-xs">' . number_format($c['avg_annual_repair_czk']) . ' Kč/yr</span>
+        </div>
+      </div>
+    </a>';
+}
+
+function render_feed_results(array $cars): string
+{
+    if (empty($cars)) {
+        return '<div class="surface empty-state"><div class="empty-state__icon">🔍</div><p>No cars match the current filters.</p></div>';
+    }
+    $listHtml = '<div x-show="view===\'list\'" class="feed-list">';
+    foreach ($cars as $c) {
+        $listHtml .= feed_row($c);
+    }
+    $listHtml .= '</div>';
+
+    $gridHtml = '<div x-show="view===\'gallery\'" class="feed-grid">';
+    foreach ($cars as $c) {
+        $gridHtml .= feed_card($c);
+    }
+    $gridHtml .= '</div>';
+
+    return $listHtml . $gridHtml;
+}
