@@ -115,6 +115,9 @@ function filters_from_request(): array
     if (isset($_GET['transmission']) && $_GET['transmission'] !== '') $f['transmission'] = $_GET['transmission'];
     if (isset($_GET['fuel']) && $_GET['fuel'] !== '') $f['fuel'] = $_GET['fuel'];
     if (isset($_GET['timeless'])) $f['timeless'] = $_GET['timeless'];
+    if (isset($_GET['lat']) && $_GET['lat'] !== '') $f['lat'] = $_GET['lat'];
+    if (isset($_GET['lng']) && $_GET['lng'] !== '') $f['lng'] = $_GET['lng'];
+    if (isset($_GET['max_dist_km']) && $_GET['max_dist_km'] !== '') $f['max_dist_km'] = $_GET['max_dist_km'];
     return $f;
 }
 
@@ -135,11 +138,19 @@ function api_car_summary(array $c): array
         'mileage_km' => $c['mileage_km'], 'price_czk' => $c['price_czk'],
         'fuel' => $c['fuel'], 'transmission' => $c['transmission'],
         'trim' => $c['trim'] ?? null,
+        'body_type' => $c['body_type'] ?? null,
+        'image_url' => $c['image_url'] ?? null,
         'timeless' => $c['timeless'] ?? false,
         'longevity_score' => $c['longevity_score'],
         'avg_annual_repair_czk' => $c['avg_annual_repair_czk'],
         'common_failures' => $c['common_failures'],
+        'market' => $c['market'] ?? null,
+        'scraped_at' => $c['scraped_at'] ?? null,
+        'source_name' => $c['source_name'] ?? null,
         'timeless_note' => $c['timeless_note'] ?? null,
+        'lat' => $c['lat'] ?? null,
+        'lng' => $c['lng'] ?? null,
+        'distance_km' => $c['_distance_km'] ?? null,
         'url' => site_url('/car.php?id=' . urlencode($c['id'])),
     ];
 }
@@ -158,7 +169,7 @@ function api_one(string $id): void
         'car'       => api_car_summary($car),
         'projection' => project_to_target($car, $annual_km),
         'similar'   => array_map(
-            fn($s) => ['score' => $s['score'], 'car' => api_car_summary($s['car'])],
+            fn($s) => ['score' => $s['score'], 'breakdown' => $s['breakdown'], 'car' => api_car_summary($s['car'])],
             similar_cars($cars, $id)
         ),
     ]);

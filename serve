@@ -6,4 +6,4 @@ if command -v lsof >/dev/null 2>&1; then
 elif command -v fuser >/dev/null 2>&1; then
   fuser -k "${PORT}/tcp" 2>/dev/null
 fi
-exec php -S "localhost:$PORT" -t .
+exec php -S "localhost:$PORT" index.php

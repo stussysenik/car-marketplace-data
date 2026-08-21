@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS cars (
   timeless_note TEXT,
   scraped_at TEXT NOT NULL,
   source_url TEXT,
-  source_name TEXT
+  source_name TEXT,
+  lat REAL,
+  lng REAL
 );
 
 -- Individual repair/parts per car

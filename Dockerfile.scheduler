@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY scrape/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY scrape/ ./scrape/
+COPY data/schema.sql ./data/
+
+# Run scrapers on schedule
+CMD ["sh", "-c", "while true; do python /app/scrape/scraper.py cars; sleep 21600; done"]

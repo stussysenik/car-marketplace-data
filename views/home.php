@@ -21,6 +21,9 @@ ob_start();
   body_type: "<?= htmlspecialchars($f['body_type'] ?? '') ?>",
   sort: "<?= htmlspecialchars($f['sort'] ?? 'longevity') ?>",
   view: "list",
+  lat: "<?= htmlspecialchars($f['lat'] ?? '') ?>",
+  lng: "<?= htmlspecialchars($f['lng'] ?? '') ?>",
+  max_dist_km: "<?= htmlspecialchars($f['max_dist_km'] ?? '') ?>",
   qs() {
     const p = new URLSearchParams();
     if (this.min_longevity) p.set("min_longevity", this.min_longevity);
@@ -30,10 +33,46 @@ ob_start();
     if (this.fuel) p.set("fuel", this.fuel);
     if (this.body_type) p.set("body_type", this.body_type);
     if (this.sort) p.set("sort", this.sort);
+    if (this.lat) p.set("lat", this.lat);
+    if (this.lng) p.set("lng", this.lng);
+    if (this.max_dist_km) p.set("max_dist_km", this.max_dist_km);
     return p.toString();
   }
 }'>
   <div class="feed-filters">
+    <!-- Geolocation -->
+    <div>
+      <label>Location</label>
+      <button type="button" class="text-xs geo-btn" @click="
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(pos => {
+            lat = pos.coords.latitude;
+            lng = pos.coords.longitude;
+            max_dist_km = max_dist_km || 25;
+          });
+        }
+      " x-text="lat && lng ? '📍 located' : '📍 use my location'">
+      </button>
+      <template x-if="lat && lng">
+        <span class="text-tertiary text-xs" style="display:block;margin-top:4px">
+          <span x-text="max_dist_km ? 'within ' + max_dist_km + ' km' : 'any distance'"></span>
+          · <a href="#" @click.prevent="lat='';lng='';max_dist_km=''" style="color:var(--text-tertiary)">clear</a>
+        </span>
+      </template>
+    </div>
+    <template x-if="lat && lng">
+      <div>
+        <label>Max distance</label>
+        <select x-model="max_dist_km" style="width:110px">
+          <option value="">any</option>
+          <option value="5">5 km</option>
+          <option value="10">10 km</option>
+          <option value="25">25 km</option>
+          <option value="50">50 km</option>
+          <option value="100">100 km</option>
+        </select>
+      </div>
+    </template>
     <div>
       <label>Min longevity</label>
       <input type="range" min="<?= $facets['min_longevity'] ?>" max="<?= $facets['max_longevity'] ?>" x-model="min_longevity">
@@ -85,6 +124,7 @@ ob_start();
       <label>Sort</label>
       <select x-model="sort">
         <option value="longevity">longevity</option>
+        <option value="distance" x-show="lat && lng">nearest</option>
         <option value="price_asc">price ↑</option>
         <option value="price_desc">price ↓</option>
         <option value="value">best value</option>
@@ -92,7 +132,7 @@ ob_start();
       </select>
     </div>
     <div class="u-flex u-flex-between u-gap-2" style="align-items:flex-end">
-      <button class="text-xs" onclick="
+      <button class="text-xs" @click="
         const p=new URLSearchParams(qs());
         htmx.ajax('GET','/api/cars?'+p.toString(),{target:'#results',swap:'innerHTML'});
       ">filter</button>
@@ -143,13 +183,6 @@ function time_ago(string $dt): string
     return floor($diff / 86400) . 'd ago';
 }
 
-function score_color(int $s): string
-{
-    if ($s >= 85) return 'var(--success)';
-    if ($s >= 70) return 'var(--warning)';
-    return 'var(--danger)';
-}
-
 function market_badge(?array $m): string
 {
     if (!$m) return '';
@@ -182,7 +215,8 @@ function feed_row(array $c): string
     $scoreCol = score_color($c['longevity_score']);
     $market = market_badge($c['market']);
     $urgency = next_urgency($c);
-    $trivial = ($c['timeless'] ?? false) ? '<span class="tag tag--timeless">TIMELESS</span>' : ' initials = htmlspecialchars(mb_substr($c['make'],0,1) . mb_substr(explode(' ',$c['model'])[0] ?? '',0,1));
+    $trivial = ($c['timeless'] ?? false) ? '<span class="tag tag--timeless">TIMELESS</span>' : '';
+    $dist = isset($c['_distance_km']) ? '<span class="tag">📍 ' . $c['_distance_km'] . ' km</span>' : '';
     return '
     <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '" class="feed-row surface--hover" style="display:grid;text-decoration:none;color:inherit">
       <div class="feed-row__main">
@@ -191,7 +225,7 @@ function feed_row(array $c): string
           ' . $trivial . '
         </div>
         <div class="feed-row__meta u-mt-1">' . htmlspecialchars($c['trim'] ?? '') . ' · ' . number_format($c['mileage_km']) . ' km · ' . $c['transmission'] . ' · ' . $c['fuel'] . '</div>
-        <div class="u-mt-2">' . $urgency . '</div>
+        <div class="u-mt-2">' . $urgency . $dist . '</div>
       </div>
       <div class="u-flex u-gap-3" style="align-items:center">
         ' . $market . '

@@ -13,7 +13,27 @@
  * from known reliability, not per-VIN history. See PRODUCT.php.
  */
 
-function load_cars(string $path = null): array
+function score_color(int $s): string
+{
+    if ($s >= 85) return 'var(--success)';
+    if ($s >= 70) return 'var(--warning)';
+    return 'var(--danger)';
+}
+
+/**
+ * Haversine distance in km between two lat/lng points.
+ */
+function haversine_km(float $lat1, float $lon1, float $lat2, float $lon2): float
+{
+    $R = 6371;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLon = deg2rad($lon2 - $lon1);
+    $a = sin($dLat / 2) ** 2
+        + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
+    return $R * 2 * atan2(sqrt($a), sqrt(1 - $a));
+}
+
+function load_cars(?string $path = null): array
 {
     // Use SQLite database
     $db = seed_and_get_db();
@@ -40,6 +60,8 @@ function load_cars(string $path = null): array
             'scraped_at' => $r['scraped_at'],
             'source_url' => $r['source_url'],
             'source_name' => $r['source_name'],
+            'lat' => $r['lat'] !== null ? (float) $r['lat'] : null,
+            'lng' => $r['lng'] !== null ? (float) $r['lng'] : null,
         ];
 
         // Load repair items
@@ -109,14 +131,27 @@ function filter_cars(array $cars, array $f): array
     $transmissions   = isset($f['transmission']) && $f['transmission'] !== '' ? array_map('trim', explode(',', $f['transmission'])) : [];
     $fuels           = isset($f['fuel']) && $f['fuel'] !== '' ? array_map('trim', explode(',', $f['fuel'])) : [];
     $timeless_only   = isset($f['timeless']) && $f['timeless'] === '1';
+    $user_lat        = isset($f['lat']) && $f['lat'] !== '' ? (float) $f['lat'] : null;
+    $user_lng        = isset($f['lng']) && $f['lng'] !== '' ? (float) $f['lng'] : null;
+    $max_dist_km     = isset($f['max_dist_km']) && $f['max_dist_km'] !== '' ? (float) $f['max_dist_km'] : null;
 
-    return array_values(array_filter($cars, function ($c) use ($min_longevity, $max_price, $makes, $transmissions, $fuels, $timeless_only) {
+    // Pre-compute distance for each car (persists on the array element)
+    if ($user_lat !== null && $user_lng !== null) {
+        foreach ($cars as $i => $c) {
+            if (($c['lat'] ?? null) !== null && ($c['lng'] ?? null) !== null) {
+                $cars[$i]['_distance_km'] = round(haversine_km($user_lat, $user_lng, $c['lat'], $c['lng']), 1);
+            }
+        }
+    }
+
+    return array_values(array_filter($cars, function ($c) use ($min_longevity, $max_price, $makes, $transmissions, $fuels, $timeless_only, $max_dist_km) {
         if (($c['longevity_score'] ?? 0) < $min_longevity) return false;
         if (($c['price_czk'] ?? 0) > $max_price) return false;
         if ($makes && !in_array($c['make'], $makes)) return false;
         if ($transmissions && !in_array($c['transmission'], $transmissions)) return false;
         if ($fuels && !in_array($c['fuel'], $fuels)) return false;
         if ($timeless_only && !($c['timeless'] ?? false)) return false;
+        if ($max_dist_km !== null && ($c['_distance_km'] ?? PHP_INT_MAX) > $max_dist_km) return false;
         return true;
     }));
 }
@@ -129,8 +164,9 @@ function sort_cars(array $cars, string $by, string $dir = 'asc'): array
         'longevity'  => 'longevity_score',
         'repair'     => 'avg_annual_repair_czk',
         'year'       => 'year',
-        'value'      => '_value_score',  // computed field: longevity / (price / 100000)
+        'value'      => '_value_score',
         'newest'     => 'scraped_at',
+        'distance'   => '_distance_km',
         default      => 'longevity_score',
     };
 
@@ -144,7 +180,7 @@ function sort_cars(array $cars, string $by, string $dir = 'asc'): array
         unset($c);
     }
 
-    usort($cars, fn($a, $b) => (($a[$key] ?? 0) <=> ($b[$key] ?? 0)) * $cmp);
+    usort($cars, fn($a, $b) => (($a[$key] ?? PHP_INT_MAX) <=> ($b[$key] ?? PHP_INT_MAX)) * $cmp);
     return $cars;
 }
 
@@ -220,18 +256,39 @@ function similar_cars(array $cars, string $id, int $limit = 4): array
     foreach ($cars as $c) {
         if ($c['id'] === $id) continue;
 
-        $cost_diff    = abs(($c['avg_annual_repair_czk'] ?? 0) - ($origin['avg_annual_repair_czk'] ?? 0));
-        $long_diff    = abs(($c['longevity_score'] ?? 0) - ($origin['longevity_score'] ?? 0));
-        $trans_match  = ($c['transmission'] === $origin['transmission']) ? 0 : 15;
-        $fuel_match   = ($c['fuel'] === $origin['fuel']) ? 0 : 10;
+        // Core: cost-to-own similarity
+        $cost_diff   = abs(($c['avg_annual_repair_czk'] ?? 0) - ($origin['avg_annual_repair_czk'] ?? 0));
+        $long_diff   = abs(($c['longevity_score'] ?? 0) - ($origin['longevity_score'] ?? 0));
+        $trans_match = ($c['transmission'] === $origin['transmission']) ? 0 : 15;
+        $fuel_match  = ($c['fuel'] === $origin['fuel']) ? 0 : 10;
 
-        $score = ($cost_diff / 1000) * 2 + $long_diff + $trans_match + $fuel_match;
+        // Price tier: cars within 30% of each other's price are closer
+        $price_ratio = $origin['price_czk'] > 0
+            ? abs($c['price_czk'] - $origin['price_czk']) / $origin['price_czk']
+            : 1;
+        $price_match = $price_ratio < 0.3 ? 0 : ($price_ratio < 0.6 ? 10 : 25);
+
+        // Body type
+        $body_match = ($c['body_type'] ?? null) === ($origin['body_type'] ?? null) ? 0 : 8;
+
+        // Geolocation: nearby cars score closer (only if both have coords)
+        $geo_match = 0;
+        if (($origin['lat'] ?? null) !== null && ($origin['lng'] !== null)
+            && ($c['lat'] ?? null) !== null && ($c['lng'] ?? null) !== null) {
+            $dist = haversine_km($origin['lat'], $origin['lng'], $c['lat'], $c['lng']);
+            $geo_match = min($dist * 2, 30); // cap at 30 pts
+        }
+
+        $score = ($cost_diff / 1000) * 2 + $long_diff + $trans_match + $fuel_match + $price_match + $body_match + $geo_match;
 
         $scored[] = ['car' => $c, 'score' => round($score, 1), 'breakdown' => [
             'cost_proximity' => round(($cost_diff / 1000) * 2, 1),
-            'longevity' => $long_diff,
-            'transmission' => $trans_match,
-            'fuel' => $fuel_match,
+            'longevity'      => $long_diff,
+            'transmission'   => $trans_match,
+            'fuel'           => $fuel_match,
+            'price_tier'     => $price_match,
+            'body'           => $body_match,
+            'geo'            => round($geo_match, 1),
         ]];
     }
 

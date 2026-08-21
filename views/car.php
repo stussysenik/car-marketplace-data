@@ -1,163 +1,227 @@
-<?php
-/**
- * Car detail: repair profile + year-by-year projection to 200k + similar cars.
- * All numbers come from CarService; this view only renders.
- */
-ob_start();
-?>
+<?php ob_start(); ?>
 
-<a href="/" class="link gray f6 mb4 db">← all cars</a>
+<a href="/" class="text-sm" style="color:var(--text-tertiary);display:inline-block;margin-bottom:var(--space-5)">← all cars</a>
 
 <!-- Header -->
-<section class="bg-white-05 br3 pa5 mb4">
-  <div class="flex flex-wrap items-start justify-between gap4">
+<div class="detail-header surface">
+  <div class="u-flex u-flex-between u-flex-wrap" style="gap:var(--space-4)">
     <div>
-      <div class="flex items-center gap2 mb2">
-        <span class="f6 gray"><?= (int)$car['year'] ?></span>
+      <div class="u-flex u-gap-3" style="align-items:center;margin-bottom:var(--space-2)">
+        <span class="text-sm"><?= (int)$car['year'] ?></span>
         <?php if ($car['timeless']): ?>
-          <span class="f6 accent-color bb b--accent pb1"
-                title="<?= htmlspecialchars($car['timeless_note'] ?? '') ?>">TIMELESS</span>
+          <span class="tag tag--timeless">TIMELESS</span>
         <?php endif; ?>
       </div>
-      <h1 class="f1 fw7 mb2"><?= htmlspecialchars($car['make'] . ' ' . $car['model']) ?></h1>
-      <p class="f4 gray"><?= htmlspecialchars($car['trim'] ?? '') ?></p>
-      <p class="f5 silver mt2">
+      <h1><?= htmlspecialchars($car['make'] . ' ' . $car['model']) ?></h1>
+      <p class="text-secondary"><?= htmlspecialchars($car['trim'] ?? '') ?></p>
+      <p class="text-sm u-mt-2">
         <?= number_format($car['mileage_km']) ?> km ·
-        <?= htmlspecialchars($car['transmission']) ?> ·
-        <?= htmlspecialchars($car['fuel']) ?>
+        <?= $car['transmission'] ?> ·
+        <?= $car['fuel'] ?>
+        <?php if ($car['body_type']): ?> · <?= htmlspecialchars($car['body_type']) ?><?php endif; ?>
       </p>
+      <?php if ($car['lat'] && $car['lng']): ?>
+      <p class="text-xs u-mt-1" style="color:var(--text-tertiary)">📍 <?= round($car['lat'], 4) ?>, <?= round($car['lng'], 4) ?></p>
+      <?php endif; ?>
     </div>
-    <div class="tr">
-      <div class="f6 gray">asking</div>
-      <div class="f1 fw7 near-white"><?= number_format($car['price_czk']) ?> Kč</div>
+    <div style="text-align:right">
+      <div class="text-xs" style="color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.04em">asking</div>
+      <div style="font-family:var(--font-mono);font-size:var(--font-size-3xl);font-weight:600"><?= number_format($car['price_czk']) ?> Kč</div>
+      <?php if ($car['market']): ?>
+        <div class="u-mt-2">
+          <span class="badge <?= $car['market']['price_vs_market_pct'] > 5 ? 'badge--above' : ($car['market']['price_vs_market_pct'] < -5 ? 'badge--below' : 'badge--market') ?>">
+            <?= $car['market']['price_vs_market_pct'] > 0 ? '+' : '' ?><?= $car['market']['price_vs_market_pct'] ?>%
+          </span>
+          <span class="text-xs" style="color:var(--text-tertiary)">            market avg <?= number_format($car['market']['avg_price_czk']) ?> Kč
+          </span>
+        </div>
+      <?php endif; ?>
     </div>
   </div>
 
-  <!-- At-a-glance stats -->
-  <div class="flex flex-wrap gap5 mt4 pt4 bt b--dark-gray">
-    <div>
-      <div class="f6 gray">Longevity</div>
-      <div class="f1 fw7 <?= $car['longevity_score'] >= 85 ? 'accent-color' : ($car['longevity_score'] >= 70 ? 'yellow' : 'red') ?>">
-        <?= $car['longevity_score'] ?>
-      </div>
+  <div class="detail-stats">
+    <div class="detail-stat">
+      <div class="detail-stat__label">Longevity</div>
+      <div class="detail-stat__value" style="color:<?= score_color($car['longevity_score']) ?>"><?= $car['longevity_score'] ?></div>
     </div>
-    <div>
-      <div class="f6 gray">Avg repairs / yr</div>
-      <div class="f1 fw7 near-white"><?= number_format($car['avg_annual_repair_czk']) ?> Kč</div>
+    <div class="detail-stat">
+      <div class="detail-stat__label">Repairs/yr</div>
+      <div class="detail-stat__value"><?= number_format($car['avg_annual_repair_czk']) ?> Kč</div>
     </div>
-    <div>
-      <div class="f6 gray">Cost to 200k km</div>
-      <div class="f1 fw7 near-white"><?= number_format($projection['total_remaining_czk']) ?> Kč</div>
+    <div class="detail-stat">
+      <div class="detail-stat__label">Cost to 200k</div>
+      <div class="detail-stat__value"><?= number_format($projection['total_remaining_czk']) ?> Kč</div>
     </div>
-    <div>
-      <div class="f6 gray">km to 200k</div>
-      <div class="f1 fw7 near-white"><?= number_format($projection['km_remaining']) ?></div>
+    <div class="detail-stat">
+      <div class="detail-stat__label">TCO to 200k</div>
+      <div class="detail-stat__value"><?= number_format($car['price_czk'] + $projection['total_remaining_czk']) ?> Kč</div>
+    </div>
+    <div class="detail-stat">
+      <div class="detail-stat__label">km to 200k</div>
+      <div class="detail-stat__value"><?= number_format($projection['km_remaining']) ?></div>
     </div>
   </div>
-</section>
+</div>
 
 <?php if ($car['timeless']): ?>
-<section class="bg-accent-dark br3 pa4 mb4">
-  <p class="f5 near-white mb0">
-    <span class="fw7 accent-color">Why it's timeless:</span>
+<div class="surface u-mb-5" style="padding:var(--space-4);border-left:2px solid var(--accent)">
+  <p class="text-sm" style="color:var(--text)">
+    <strong>Why it's timeless:</strong>
     <?= htmlspecialchars($car['timeless_note'] ?? '') ?>
   </p>
-</section>
+</div>
 <?php endif; ?>
 
-<!-- Common failures -->
-<section class="mb5">
-  <h2 class="f3 fw7 mb3">Common failures</h2>
-  <div class="bg-white-05 br3 overflow-hidden">
-    <table class="f6 w-100 collapse">
+<!-- Repair items -->
+<div class="u-mb-5">
+  <h2>Common failures</h2>
+  <div class="surface u-mt-3" style="overflow:hidden">
+    <table class="repair-table">
       <thead>
-        <tr class="bg-black-90 gray">
-          <th class="tl pa3">Part</th>
-          <th class="tr pa3">Typical @</th>
-          <th class="tr pa3">Cost</th>
+        <tr>
+          <th>Part</th>
+          <th style="text-align:right">Trigger @</th>
+          <th style="text-align:right">Cost</th>
+          <th>Category</th>
+          <th>Source</th>
         </tr>
       </thead>
       <tbody>
         <?php foreach ($car['common_failures'] as $i => $fl): ?>
-          <tr class="b--dark-gray bb <?= $i % 2 ? 'bg-white-02' : '' ?>">
-            <td class="pa3 near-white fw6"><?= htmlspecialchars($fl['part']) ?></td>
-            <td class="pa3 tr silver"><?= number_format($fl['trigger_km']) ?> km</td>
-            <td class="pa3 tr near-white"><?= number_format($fl['cost_czk']) ?> Kč</td>
+          <tr @click="document.getElementById('repair-<?= $i ?>').hidden = !document.getElementById('repair-<?= $i ?>').hidden" style="cursor:pointer">
+            <td><strong><?= htmlspecialchars($fl['part']) ?></strong></td>
+            <td style="text-align:right"><?= number_format($fl['trigger_km']) ?> km</td>
+            <td style="text-align:right"><?= number_format($fl['cost_czk']) ?> Kč</td>
+            <td><span class="tag"><?= htmlspecialchars($fl['category'] ?? 'other') ?></span></td>
+            <td><?= !empty($fl['source_urls']) ? '<a href="' . htmlspecialchars($fl['source_urls'][0]) . '" target="_blank" class="text-xs">source →</a>' : '—' ?></td>
           </tr>
+          <tr><td colspan="5" id="repair-<?= $i ?>" hidden>
+            <div class="repair-detail" @click.stop>
+              <div class="repair-detail__grid">
+                <div>
+                  <div class="repair-detail__label">Category</div>
+                  <div class="repair-detail__value"><?= htmlspecialchars($fl['category'] ?? 'other') ?></div>
+                </div>
+                <?php if ($fl['labor_hours']): ?>
+                <div>
+                  <div class="repair-detail__label">Labor</div>
+                  <div class="repair-detail__value"><?= $fl['labor_hours'] ?>h</div>
+                </div>
+                <?php endif; ?>
+                <?php if ($fl['difficulty']): ?>
+                <div>
+                  <div class="repair-detail__label">Difficulty</div>
+                  <div class="repair-detail__value"><?= $fl['difficulty'] ?></div>
+                </div>
+                <?php endif; ?>
+                <?php if ($fl['cost_trend']): ?>
+                <div>
+                  <div class="repair-detail__label">Trend</div>
+                  <div class="repair-detail__value"><?= $fl['cost_trend'] ?></div>
+                </div>
+                <?php endif; ?>
+              </div>
+              <?php if (!empty($fl['source_urls'])): ?>
+                <div class="repair-detail__label u-mb-2">Sources</div>
+                <ul class="source-list">
+                  <?php foreach ($fl['source_urls'] as $j => $url): ?>
+                    <li class="<?= $j === 0 ? 'cheapest' : '' ?>">
+                      <a href="<?= htmlspecialchars($url) ?>" target="_blank"><?= htmlspecialchars(parse_url($url, PHP_URL_HOST) ?? 'source') ?></a>
+                      <?= $j === 0 ? '← cheapest' : '' ?>
+                    </li>
+                  <?php endforeach; ?>
+                </ul>
+              <?php endif; ?>
+              <?php if ($fl['aftermarket_cost_czk'] || $fl['used_cost_czk']): ?>
+                <div class="repair-detail__label u-mt-3 u-mb-2">Alternatives</div>
+                <div class="u-flex u-gap-3">
+                  <?php if ($fl['aftermarket_cost_czk']): ?>
+                    <span class="text-sm">Aftermarket: <?= number_format($fl['aftermarket_cost_czk']) ?> Kč</span>
+                  <?php endif; ?>
+                  <?php if ($fl['used_cost_czk']): ?>
+                    <span class="text-sm">Used: <?= number_format($fl['used_cost_czk']) ?> Kč</span>
+                  <?php endif; ?>
+                </div>
+              <?php endif; ?>
+            </div>
+          </td></tr>
         <?php endforeach; ?>
       </tbody>
     </table>
   </div>
-</section>
+</div>
 
-<!-- Year-by-year projection (Alpine: toggle detail) -->
-<section class="mb5" x-data="{ open: true }">
-  <div class="flex items-center justify-between mb3">
-    <h2 class="f3 fw7">Cost projection to 200,000 km</h2>
-    <button @click="open = !open"
-            class="f6 link gray hover-white pa2 ba b--dark-gray br2">
+<!-- Cost projection -->
+<div class="u-mb-5" x-data="{ open: true }">
+  <div class="u-flex u-flex-between" style="margin-bottom:var(--space-3)">
+    <h2>Cost projection to 200,000 km</h2>
+    <button @click="open = !open" class="text-sm" style="background:none;border:1px solid var(--border);padding:var(--space-1) var(--space-3);border-radius:var(--radius);cursor:pointer;color:var(--text-secondary)">
       <span x-text="open ? 'hide' : 'show'"></span>
     </button>
   </div>
 
-  <p class="f5 gray mb3">
+  <p class="text-sm u-mb-3">
     From <?= number_format($car['mileage_km']) ?> km, at
     <input type="number" value="<?= $annual_km ?>" step="1000" min="1000"
-           class="input-reset ba b--dark-gray bg-near-black near-white pa1 br1 w3 tc"
+           style="width:70px;font-family:var(--font-mono);padding:2px var(--space-2);border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text)"
            onchange="window.location.href='<?= site_url('/car.php') ?>?id=<?= urlencode($car['id']) ?>&annual_km='+this.value">
     km/yr → <?= $projection['years_to_target'] ?> years to 200k.
   </p>
 
-  <div x-show="open" class="flex flex-wrap gap3">
+  <div x-show="open">
     <?php if (empty($projection['by_year'])): ?>
-      <p class="f5 green">No major failures expected before 200k. Buy it.</p>
+      <p class="tag tag--success" style="display:inline-block">No major failures expected before 200k. Buy it.</p>
     <?php endif; ?>
-    <?php foreach ($projection['by_year'] as $yr): ?>
-      <div class="bg-white-05 br3 pa3 flex-grow-1" style="min-width: 12rem;">
-        <div class="flex justify-between mb2">
-          <span class="f6 gray">year <?= $yr['year'] ?></span>
-          <span class="f6 fw7 near-white"><?= number_format($yr['year_total_czk']) ?> Kč</span>
+    <div class="u-flex u-flex-wrap u-gap-3">
+      <?php foreach ($projection['by_year'] as $yr): ?>
+        <div class="surface" style="padding:var(--space-4);flex:1;min-width:200px">
+          <div class="u-flex u-flex-between u-mb-2">
+            <span class="text-sm" style="color:var(--text-tertiary)">year <?= $yr['year'] ?></span>
+            <span class="text-sm" style="font-weight:500"><?= number_format($yr['year_total_czk']) ?> Kč</span>
+          </div>
+          <ul style="list-style:none;padding:0">
+            <?php foreach ($yr['items'] as $it): ?>
+              <li class="text-sm u-flex u-flex-between" style="padding:var(--space-1) 0">
+                <span style="color:var(--text-secondary)"><?= htmlspecialchars($it['part']) ?></span>
+                <span class="text-tertiary"><?= number_format($it['trigger_km']) ?> km</span>
+              </li>
+            <?php endforeach; ?>
+          </ul>
         </div>
-        <ul class="list pl0 mb0">
-          <?php foreach ($yr['items'] as $it): ?>
-            <li class="f6 silver flex justify-between">
-              <span><?= htmlspecialchars($it['part']) ?></span>
-              <span class="gray"><?= number_format($it['trigger_km']) ?> km</span>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      </div>
-    <?php endforeach; ?>
+      <?php endforeach; ?>
+    </div>
   </div>
-</section>
+</div>
 
 <!-- Similar cars -->
-<section class="mb5">
-  <h2 class="f3 fw7 mb3">Similar cars <span class="f6 gray fw4">(by cost-to-own + failure pattern)</span></h2>
-  <div class="flex flex-wrap gap3">
+<div class="u-mb-5">
+  <h2>Similar cars <span class="text-sm" style="font-weight:400;color:var(--text-tertiary)">(cost-to-own + price tier + proximity)</span></h2>
+  <div class="similar-grid u-mt-3">
     <?php foreach ($similar as $s): ?>
-      <?php $sc = $s['car'];
-        $scoreClass = $sc['longevity_score'] >= 85 ? 'accent-color' : ($sc['longevity_score'] >= 70 ? 'yellow' : 'red'); ?>
-      <a href="<?= site_url('/car.php?id=' . urlencode($sc['id'])) ?>"
-         class="link bg-white-05 br3 pa4 hover-bg-white-10 transition w-100 mw-25 mw3-l">
-        <div class="f6 gray mb1"><?= (int)$sc['year'] ?></div>
-        <div class="f4 fw7 near-white mb2"><?= htmlspecialchars($sc['make'] . ' ' . $sc['model']) ?></div>
-        <div class="flex justify-between f6">
-          <span class="gray"><?= number_format($sc['avg_annual_repair_czk']) ?> Kč/yr</span>
-          <span class="<?= $scoreClass ?> fw7"><?= $sc['longevity_score'] ?></span>
+      <?php $sc = $s['car']; $scoreCol = score_color($sc['longevity_score']); ?>
+      <a href="<?= site_url('/car.php?id=' . urlencode($sc['id'])) ?>" class="similar-card" style="text-decoration:none;color:inherit">
+        <div class="text-xs" style="color:var(--text-tertiary)"><?= (int)$sc['year'] ?></div>
+        <div style="font-size:var(--font-size-lg);font-weight:500;margin:var(--space-1) 0"><?= htmlspecialchars($sc['make'] . ' ' . $sc['model']) ?></div>
+        <div class="similar-card__meta text-sm" style="color:var(--text-secondary)">
+          <?= number_format($sc['price_czk']) ?> Kč · <?= number_format($sc['avg_annual_repair_czk']) ?> Kč/yr
+        </div>
+        <div class="u-flex u-flex-between text-sm u-mt-2">
+          <span style="color:var(--text-secondary)"><?= $sc['transmission'] ?> · <?= $sc['fuel'] ?></span>
+          <span style="color:<?= $scoreCol ?>;font-weight:600"><?= $sc['longevity_score'] ?></span>
+        </div>
+        <div class="similar-card__score u-mt-2">
+          <span style="color:var(--text-tertiary)">similarity <?= $s['score'] ?></span>
         </div>
       </a>
     <?php endforeach; ?>
   </div>
-</section>
+</div>
 
 <!-- API callout -->
-<section class="bg-black-90 br3 pa4 mt6">
-  <p class="f6 gray mb2">API</p>
-  <code class="f6 green">
-    GET <?= site_url('/api/car.php?id=' . urlencode($car['id'])) ?>
-  </code>
-</section>
+<div class="surface" style="padding:var(--space-4)">
+  <div class="text-xs" style="color:var(--text-tertiary);margin-bottom:var(--space-1)">API</div>
+  <code class="text-sm" style="font-family:var(--font-mono);color:var(--text)">GET <?= site_url('/api/car.php?id=' . urlencode($car['id'])) ?></code>
+</div>
 
 <?php
 $content = ob_get_clean();
