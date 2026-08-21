@@ -1,53 +1,63 @@
-# PRODUCT — Long-Ownership Car Intelligence (Prague)
+# PRODUCT — Timeless Car Marketplace (Prague)
 
-Locked 2026-08-20. Anything not on this page is a later change.
+Locked 2026-08-21. Anything not on this page is a later change.
 
 ## The product, in one line
 
-**Know which car to buy by what it costs to keep alive to 200 km — repair cost, common
-failures, and longevity — not by the sticker price.** API-first, viewer-second.
+**Know which car to buy by what it costs to keep alive to 200 km — repair cost,
+common failures, longevity, and real-time market price — not by the sticker price.**
+API-first, viewer-second. Live data from Prague classifieds.
 
 ## The philosophy
 
-*Zen and the Art of Motorcycle Maintenance*, applied to cars. Preventive care. Knowing
-your machine. The cars that are engineered to be tended to and to last — "timeless" over
-"trendy." CNC-grade precision in the data, not guesswork. Greg Isenberg charges for ideas;
-this is that, applied: a deterministic, sourced answer to "what should I actually buy."
+*Zen and the Art of Motorcycle Maintenance*, applied to cars. Preventive care.
+Knowing your machine. The cars that are engineered to be tended to and to last —
+"timeless" over "trendy." CNC-grade precision in the data, not guesswork.
 
 ## What a person can do
 
-1. **Find cars.** Browse cars available (Prague-sourced), filtered by longevity, cost-to-own,
-   make, price, transmission, fuel.
-2. **See the true cost.** For any car: average annual repair cost, the most common failure
-   parts with their typical trigger mileage and price, and a year-by-year projection to
-   200k km.
-3. **Find similar cars.** "Similar" = similar cost-to-own + failure pattern + longevity, not
-   just same make. A cheap-to-own Škoda and a cheap-to-own Toyota are more alike as purchases
-   than two Škodas where one is a money pit.
-4. **Use the API.** Every capability is a JSON endpoint first; the viewer consumes the same
-   API. The API is a product; the viewer is a product.
+1. **Find cars.** Browse cars available (Prague-sourced), filtered by longevity,
+   cost-to-own, make, price, transmission, fuel, body type. Real-time data from
+   sbazar.cz and other classifieds.
+2. **See the true cost.** For any car: average annual repair cost, the most common
+   failure parts with their typical trigger mileage and price, and a year-by-year
+   projection to 200k km.
+3. **Compare to market.** Every car shows its price vs. the market average for
+   its make/model/year band. Know if you're overpaying.
+4. **Source parts.** Every repair item has sourcing links — autodoc.cz, alza.cz,
+   partsouq.com — with the cheapest option highlighted and cost trends.
+5. **Find similar cars.** "Similar" = similar cost-to-own + failure pattern +
+   longevity, not just same make.
+6. **Browse the market.** Analytics dashboard with price trends, most common
+   repairs, longevity by make, and best-value picks.
+7. **Use the API.** Every capability is a JSON endpoint first; the viewer
+   consumes the same API.
 
-## The data model (deterministic)
+## The data model
 
-- `Car` = listing + embedded repair profile (one resource).
-- Profile: `longevity_score` (0–100, likelihood to reach 200k km), `avg_annual_repair_czk`,
-  `common_failures[]` (part, typical_trigger_km, cost_czk).
-- Similarity keys on a repair-profile vector: cost band + failure pattern + longevity bucket.
+- `Car` = listing + embedded repair profile + market data + scrape freshness.
+- `RepairItem` = individual part with category, trigger mileage, cost, labor
+  hours, difficulty, sourcing links, and cost trend.
+- `MarketStats` = materialized aggregates per make/model/year band.
+- `CostProjection` = deterministic year-by-year schedule to 200k km.
+- `TotalCostOfOwnership` = price + remaining repairs to 200k.
 
 ## Stack
 
-Vanilla PHP (no framework) + Alpine.js + htmx + Tachyons (CDN) + vanilla JS. No build step.
-PHP built-in server. API returns JSON; viewer uses htmx partials + Alpine micro-interactions.
+Vanilla PHP (no framework) + Alpine.js + htmx + Tachyons (CDN) + vanilla JS.
+SQLite for data. Python scrapers. Docker Compose for app + scheduler. No build
+step. PHP built-in server. API returns JSON; viewer uses htmx partials + Alpine
+micro-interactions.
 
-## Tonight's demo must land
+## Design
 
-- A landing page that filters cars live (htmx) by longevity / cost / make / price.
-- A car detail page: repair profile, common failures, year-by-year cost to 200k, similar cars.
-- A working JSON API for both.
-- Curated "timeless" anchors present: Infiniti FX35, manual Lexus RX350, Acura TL/MDX.
+Scandinavian design system. Light and dark themes via CSS custom properties.
+Typography-driven, generous whitespace, monospace numbers, 1px borders, no
+decorative effects. The data is the design.
 
-## Honest bound (NOT PROVEN)
+## Honest bound
 
-- Seed data is hand-sourced, not scraped live. Real-time auto.cz ingestion is later.
-- Repair costs are researched estimates, not a live parts catalog. Named as estimates.
+- Scraped data is as fresh as the last scrape (every 6h for cars, daily for parts).
+- Repair costs are researched estimates cross-referenced with parts catalog prices.
 - Longevity scores are model-derived from known reliability, not per-VIN history.
+- Scraping depends on source site availability and structure.

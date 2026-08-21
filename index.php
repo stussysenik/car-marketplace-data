@@ -10,8 +10,12 @@
  * The viewer consumes the same API — the API is the product.
  */
 
+require __DIR__ . '/src/Database.php';
 require __DIR__ . '/src/CarService.php';
 require __DIR__ . '/src/OpenspecService.php';
+
+// Seed from JSON on first boot
+seed_from_json();
 
 // --- Environment-aware config -----------------------------------------
 
@@ -69,6 +73,14 @@ if (str_starts_with($path, '/api/')) {
         api_one($_GET['id'] ?? '');
         exit;
     }
+    if ($res === 'analytics' || $res === 'analytics/') {
+        api_analytics();
+        exit;
+    }
+    if (str_starts_with($res, 'repair-items')) {
+        api_repair_items($_GET['car_id'] ?? '');
+        exit;
+    }
     json(['error' => 'not found'], 404);
     exit;
 }
@@ -82,6 +94,11 @@ if ($route === 'car.php' || $route === 'car') {
 
 if ($route === 'openspecs' || $route === 'openspec') {
     page_openspecs();
+    exit;
+}
+
+if ($route === 'analytics' || $route === 'analytics.php') {
+    page_analytics();
     exit;
 }
 
@@ -323,15 +340,111 @@ function page_openspecs(): void
 
 function page_health(): void
 {
-    $path = __DIR__ . '/data/cars.json';
-    if (!is_file($path)) {
-        json(['status' => 'error', 'reason' => 'data file missing'], 503);
+    try {
+        $db = seed_and_get_db();
+        $count = $db->query('SELECT COUNT(*) FROM cars')->fetchColumn();
+        $lastScrape = last_scrape_at();
+        json([
+            'status' => 'ok',
+            'cars' => (int) $count,
+            'last_scrape_at' => $lastScrape,
+            'database' => 'sqlite',
+        ]);
+    } catch (Throwable $e) {
+        json(['status' => 'error', 'reason' => $e->getMessage()], 503);
+    }
+}
+
+function api_analytics(): void
+{
+    $db = seed_and_get_db();
+
+    // Market overview
+    $totalCars = (int) $db->query('SELECT COUNT(*) FROM cars')->fetchColumn();
+    $avgPrice = (int) $db->query('SELECT ROUND(AVG(price_czk)) FROM cars')->fetchColumn();
+    $avgLongevity = (int) $db->query('SELECT ROUND(AVG(longevity_score)) FROM cars')->fetchColumn();
+    $totalMakes = (int) $db->query('SELECT COUNT(DISTINCT make) FROM cars')->fetchColumn();
+    $lastScrape = last_scrape_at();
+
+    // Price by make
+    $priceByMake = $db->query('
+        SELECT make, ROUND(AVG(price_czk)) as avg_price, COUNT(*) as count
+        FROM cars GROUP BY make ORDER BY avg_price DESC
+    ')->fetchAll();
+
+    // Common repairs
+    $commonRepairs = $db->query('
+        SELECT ri.part, COUNT(*) as frequency, ROUND(AVG(ri.cost_czk)) as avg_cost
+        FROM repair_items ri
+        GROUP BY ri.part ORDER BY frequency DESC LIMIT 10
+    ')->fetchAll();
+
+    // Longevity by make
+    $longevityByMake = $db->query('
+        SELECT make, ROUND(AVG(longevity_score)) as avg_longevity, COUNT(*) as count,
+               ROUND(AVG(price_czk)) as avg_price
+        FROM cars GROUP BY make ORDER BY avg_longevity DESC
+    ')->fetchAll();
+
+    // Best value picks
+    $bestValue = $db->query('
+        SELECT id, make, model, year, price_czk, longevity_score,
+               ROUND(longevity_score / (price_czk / 100000.0), 2) as value_score
+        FROM cars WHERE price_czk > 0
+        ORDER BY value_score DESC LIMIT 10
+    ')->fetchAll();
+
+    json([
+        'overview' => [
+            'total_cars' => $totalCars,
+            'avg_price_czk' => $avgPrice,
+            'avg_longevity' => $avgLongevity,
+            'total_makes' => $totalMakes,
+            'last_scrape_at' => $lastScrape,
+        ],
+        'price_by_make' => $priceByMake,
+        'common_repairs' => $commonRepairs,
+        'longevity_by_make' => $longevityByMake,
+        'best_value' => $bestValue,
+    ]);
+}
+
+function api_repair_items(string $carId): void
+{
+    if (!$carId) {
+        json(['error' => 'car_id required'], 400);
         return;
     }
-    $data = json_decode(file_get_contents($path), true);
-    if (!is_array($data) || !isset($data['cars']) || !is_array($data['cars'])) {
-        json(['status' => 'error', 'reason' => 'data file malformed'], 503);
-        return;
-    }
-    json(['status' => 'ok', 'cars' => count($data['cars'])]);
+    $db = seed_and_get_db();
+    $stmt = $db->prepare('SELECT * FROM repair_items WHERE car_id = ? ORDER BY trigger_km ASC');
+    $stmt->execute([$carId]);
+    $items = $stmt->fetchAll();
+    json([
+        'car_id' => $carId,
+        'count' => count($items),
+        'items' => array_map(function ($ri) {
+            return [
+                'part' => $ri['part'],
+                'category' => $ri['category'],
+                'trigger_km' => (int) $ri['trigger_km'],
+                'cost_czk' => (int) $ri['cost_czk'],
+                'labor_hours' => $ri['labor_hours'] ? (float) $ri['labor_hours'] : null,
+                'difficulty' => $ri['difficulty'],
+                'source_urls' => $ri['source_urls'] ? json_decode($ri['source_urls'], true) : [],
+                'cost_trend' => $ri['cost_trend'],
+                'aftermarket_cost_czk' => $ri['aftermarket_cost_czk'],
+                'used_cost_czk' => $ri['used_cost_czk'],
+            ];
+        }, $items),
+    ]);
+}
+
+function page_analytics(): void
+{
+    $title = 'Market Analytics — Timeless';
+    $content = ob_get_clean(); // clear any previous buffer
+    ob_start();
+    require __DIR__ . '/views/analytics.php';
+    $content = ob_get_clean();
+    require __DIR__ . '/views/layout.php';
 }

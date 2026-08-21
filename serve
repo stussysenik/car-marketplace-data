@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+PORT="${PORT:-8123}"
+# Take the port back silently — no manual PID hunting.
+if command -v lsof >/dev/null 2>&1; then
+  lsof -ti tcp:"$PORT" | xargs -r kill 2>/dev/null
+elif command -v fuser >/dev/null 2>&1; then
+  fuser -k "${PORT}/tcp" 2>/dev/null
+fi
+exec php -S "localhost:$PORT" -t .

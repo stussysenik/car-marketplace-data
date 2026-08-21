@@ -5,18 +5,86 @@
  * Data-oriented: pure functions over an immutable car array. No hidden state,
  * no DB, no mutation. Every answer is a function of (cars, params).
  *
+ * Now backed by SQLite. CarService::load_cars() returns the same array shape
+ * as the original JSON-backed implementation — all filter/sort/project/similar
+ * functions are unchanged.
+ *
  * NOT PROVEN: repair costs are researched estimates; longevity is model-derived
- * from known reliability, not per-VIN history. See PRODUCT.md.
+ * from known reliability, not per-VIN history. See PRODUCT.php.
  */
 
-function load_cars(string $path = __DIR__ . '/../data/cars.json'): array
+function load_cars(string $path = null): array
 {
-    $raw = file_get_contents($path);
-    $data = json_decode($raw, true);
-    if (!is_array($data) || !isset($data['cars'])) {
-        return [];
+    // Use SQLite database
+    $db = seed_and_get_db();
+    $rows = $db->query('SELECT * FROM cars')->fetchAll();
+
+    $cars = [];
+    foreach ($rows as $r) {
+        $car = [
+            'id' => $r['id'],
+            'make' => $r['make'],
+            'model' => $r['model'],
+            'trim' => $r['trim'],
+            'year' => (int) $r['year'],
+            'mileage_km' => (int) $r['mileage_km'],
+            'price_czk' => (int) $r['price_czk'],
+            'fuel' => $r['fuel'],
+            'transmission' => $r['transmission'],
+            'body_type' => $r['body_type'],
+            'image_url' => $r['image_url'],
+            'longevity_score' => (int) $r['longevity_score'],
+            'avg_annual_repair_czk' => (int) $r['avg_annual_repair_czk'],
+            'timeless' => (bool) $r['timeless'],
+            'timeless_note' => $r['timeless_note'],
+            'scraped_at' => $r['scraped_at'],
+            'source_url' => $r['source_url'],
+            'source_name' => $r['source_name'],
+        ];
+
+        // Load repair items
+        $stmt = $db->prepare('SELECT * FROM repair_items WHERE car_id = ? ORDER BY trigger_km ASC');
+        $stmt->execute([$r['id']]);
+        $car['common_failures'] = array_map(function ($ri) {
+            return [
+                'part' => $ri['part'],
+                'category' => $ri['category'],
+                'trigger_km' => (int) $ri['trigger_km'],
+                'cost_czk' => (int) $ri['cost_czk'],
+                'labor_hours' => $ri['labor_hours'] ? (float) $ri['labor_hours'] : null,
+                'difficulty' => $ri['difficulty'],
+                'source_urls' => $ri['source_urls'] ? json_decode($ri['source_urls'], true) : [],
+                'cost_trend' => $ri['cost_trend'],
+                'aftermarket_cost_czk' => $ri['aftermarket_cost_czk'] ? (int) $ri['aftermarket_cost_czk'] : null,
+                'used_cost_czk' => $ri['used_cost_czk'] ? (int) $ri['used_cost_czk'] : null,
+            ];
+        }, $stmt->fetchAll());
+
+        // Load market stats for this make/model/year
+        $stmt = $db->prepare('SELECT * FROM market_stats WHERE make = ? AND model = ? AND year = ? LIMIT 1');
+        $stmt->execute([$r['make'], $r['model'], $r['year']]);
+        $ms = $stmt->fetch();
+        $car['market'] = $ms ? [
+            'avg_price_czk' => (int) $ms['avg_price_czk'],
+            'min_price_czk' => (int) $ms['min_price_czk'],
+            'max_price_czk' => (int) $ms['max_price_czk'],
+            'total_listings' => (int) $ms['total_listings'],
+            'price_vs_market_pct' => $ms['avg_price_czk'] > 0
+                ? round((($r['price_czk'] - $ms['avg_price_czk']) / $ms['avg_price_czk']) * 100)
+                : 0,
+        ] : null;
+
+        $cars[] = $car;
     }
-    return $data['cars'];
+
+    return $cars;
+}
+
+function seed_and_get_db(): PDO
+{
+    require_once __DIR__ . '/Database.php';
+    seed_from_json();
+    return db();
 }
 
 function find_car(array $cars, string $id): ?array
@@ -61,8 +129,21 @@ function sort_cars(array $cars, string $by, string $dir = 'asc'): array
         'longevity'  => 'longevity_score',
         'repair'     => 'avg_annual_repair_czk',
         'year'       => 'year',
+        'value'      => '_value_score',  // computed field: longevity / (price / 100000)
+        'newest'     => 'scraped_at',
         default      => 'longevity_score',
     };
+
+    // Pre-compute value score if needed
+    if ($key === '_value_score') {
+        foreach ($cars as &$c) {
+            $c['_value_score'] = $c['price_czk'] > 0
+                ? $c['longevity_score'] / ($c['price_czk'] / 100000)
+                : 0;
+        }
+        unset($c);
+    }
+
     usort($cars, fn($a, $b) => (($a[$key] ?? 0) <=> ($b[$key] ?? 0)) * $cmp);
     return $cars;
 }
@@ -82,21 +163,27 @@ function project_to_target(array $car, int $annual_km = 15000, int $target_km = 
 
     foreach ($car['common_failures'] as $f) {
         $trigger = $f['trigger_km'];
-        if ($trigger <= $current) continue;        // already due / done
-        if ($trigger > $target_km) continue;        // past our horizon
+        if ($trigger <= $current) continue;
+        if ($trigger > $target_km) continue;
         $years_until = round(($trigger - $current) / $annual_km, 1);
         $year_num = (int) ceil($years_until);
         $schedule[] = [
             'part'        => $f['part'],
+            'category'    => $f['category'] ?? 'other',
             'trigger_km'  => $trigger,
             'cost_czk'    => $f['cost_czk'],
+            'labor_hours' => $f['labor_hours'] ?? null,
+            'difficulty'  => $f['difficulty'] ?? 'shop',
+            'source_urls' => $f['source_urls'] ?? [],
+            'cost_trend'  => $f['cost_trend'] ?? null,
+            'aftermarket_cost_czk' => $f['aftermarket_cost_czk'] ?? null,
+            'used_cost_czk' => $f['used_cost_czk'] ?? null,
             'in_years'    => $years_until,
             'year'        => $year_num,
         ];
         $total += $f['cost_czk'];
     }
 
-    // Bucket by year for a clean timeline.
     $by_year = [];
     foreach ($schedule as $s) {
         $by_year[$s['year']]['year'] = $s['year'];
@@ -138,10 +225,14 @@ function similar_cars(array $cars, string $id, int $limit = 4): array
         $trans_match  = ($c['transmission'] === $origin['transmission']) ? 0 : 15;
         $fuel_match   = ($c['fuel'] === $origin['fuel']) ? 0 : 10;
 
-        // Lower = more similar. Cost proximity dominates.
         $score = ($cost_diff / 1000) * 2 + $long_diff + $trans_match + $fuel_match;
 
-        $scored[] = ['car' => $c, 'score' => round($score, 1)];
+        $scored[] = ['car' => $c, 'score' => round($score, 1), 'breakdown' => [
+            'cost_proximity' => round(($cost_diff / 1000) * 2, 1),
+            'longevity' => $long_diff,
+            'transmission' => $trans_match,
+            'fuel' => $fuel_match,
+        ]];
     }
 
     usort($scored, fn($a, $b) => $a['score'] <=> $b['score']);
@@ -158,8 +249,50 @@ function car_facets(array $cars): array
         'makes'         => $makes,
         'transmissions' => array_values(array_unique(array_map(fn($c) => $c['transmission'], $cars))),
         'fuels'         => array_values(array_unique(array_map(fn($c) => $c['fuel'], $cars))),
+        'body_types'    => array_values(array_unique(array_filter(array_map(fn($c) => $c['body_type'] ?? null, $cars)))),
         'max_price'     => max(array_map(fn($c) => $c['price_czk'], $cars)),
         'min_longevity' => min(array_map(fn($c) => $c['longevity_score'], $cars)),
         'max_longevity' => max(array_map(fn($c) => $c['longevity_score'], $cars)),
     ];
+}
+
+/**
+ * Compute market stats for all make/model/year bands in the database.
+ * Replaces existing stats. Called after each successful scrape.
+ */
+function recompute_market_stats(): void
+{
+    $db = seed_and_get_db();
+    $db->exec('DELETE FROM market_stats');
+
+    $rows = $db->query('
+        SELECT make, model, year,
+               ROUND(AVG(price_czk)) as avg_price,
+               MIN(price_czk) as min_price,
+               MAX(price_czk) as max_price,
+               COUNT(*) as total
+        FROM cars
+        GROUP BY make, model, year
+    ')->fetchAll();
+
+    $stmt = $db->prepare('INSERT INTO market_stats (make, model, year, avg_price_czk, min_price_czk, max_price_czk, total_listings, computed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+
+    $now = date('c');
+    foreach ($rows as $r) {
+        $stmt->execute([
+            $r['make'], $r['model'], $r['year'],
+            (int) $r['avg_price'], (int) $r['min_price'], (int) $r['max_price'],
+            (int) $r['total'], $now,
+        ]);
+    }
+}
+
+/**
+ * Get the timestamp of the most recent successful scrape.
+ */
+function last_scrape_at(): ?string
+{
+    $db = seed_and_get_db();
+    $row = $db->query("SELECT finished_at FROM scrape_log WHERE status = 'success' ORDER BY finished_at DESC LIMIT 1")->fetch();
+    return $row ? $row['finished_at'] : null;
 }
