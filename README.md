@@ -16,6 +16,36 @@ No build step. No framework. No dependencies. PHP + Alpine.js + htmx + Tachyons.
 - `/car.php?id=` — repair profile · projection to 200k · similar cars
 - `/api/cars`    — JSON list (same filters as the UI)
 - `/api/car.php?id=` — JSON single car + projection + similar
+- `/health`      — uptime + data-integrity check
+- `/openspecs`   — browse specs & changes
+
+## Deploy
+
+One command to a public URL (Fly.io):
+
+```sh
+flyctl launch
+flyctl deploy
+```
+
+Set `APP_URL` so car links are absolute in production:
+
+```sh
+flyctl secrets set APP_URL=https://your-app.fly.dev
+```
+
+Or run anywhere PHP 8.x is available — the same artifact, no code changes:
+
+```sh
+# built-in server
+php -S 0.0.0.0:8080 -t .
+
+# Docker
+docker build -t timeless . && docker run -p 8080:8080 -e APP_URL=https://your-host timeless
+```
+
+`APP_URL` is the only env var. When unset (local dev), all links are relative.
+When set, car detail links, the API callout, and the JSON `url` field are absolute.
 
 ## The philosophy
 

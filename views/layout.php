@@ -16,6 +16,8 @@
         <span class="accent-color">◆</span> timeless
       </a>
       <nav class="f6 gray flex gap3 items-center">
+        <a href="/openspecs" class="link gray hover-white">/openspecs</a>
+        <span class="gray">·</span>
         <a href="/api/cars" class="link gray hover-white">/api/cars</a>
         <span class="gray">·</span>
         <span class="gray">Prague</span>

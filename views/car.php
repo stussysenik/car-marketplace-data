@@ -104,7 +104,7 @@ ob_start();
     From <?= number_format($car['mileage_km']) ?> km, at
     <input type="number" value="<?= $annual_km ?>" step="1000" min="1000"
            class="input-reset ba b--dark-gray bg-near-black near-white pa1 br1 w3 tc"
-           onchange="window.location.href='?id=<?= urlencode($car['id']) ?>&annual_km='+this.value">
+           onchange="window.location.href='<?= site_url('/car.php') ?>?id=<?= urlencode($car['id']) ?>&annual_km='+this.value">
     km/yr → <?= $projection['years_to_target'] ?> years to 200k.
   </p>
 
@@ -138,7 +138,7 @@ ob_start();
     <?php foreach ($similar as $s): ?>
       <?php $sc = $s['car'];
         $scoreClass = $sc['longevity_score'] >= 85 ? 'accent-color' : ($sc['longevity_score'] >= 70 ? 'yellow' : 'red'); ?>
-      <a href="/car.php?id=<?= urlencode($sc['id']) ?>"
+      <a href="<?= site_url('/car.php?id=' . urlencode($sc['id'])) ?>"
          class="link bg-white-05 br3 pa4 hover-bg-white-10 transition w-100 mw-25 mw3-l">
         <div class="f6 gray mb1"><?= (int)$sc['year'] ?></div>
         <div class="f4 fw7 near-white mb2"><?= htmlspecialchars($sc['make'] . ' ' . $sc['model']) ?></div>
@@ -155,7 +155,7 @@ ob_start();
 <section class="bg-black-90 br3 pa4 mt6">
   <p class="f6 gray mb2">API</p>
   <code class="f6 green">
-    GET /api/car.php?id=<?= urlencode($car['id']) ?>
+    GET <?= site_url('/api/car.php?id=' . urlencode($car['id'])) ?>
   </code>
 </section>
 

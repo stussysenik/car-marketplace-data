@@ -11,6 +11,19 @@
  */
 
 require __DIR__ . '/src/CarService.php';
+require __DIR__ . '/src/OpenspecService.php';
+
+// --- Environment-aware config -----------------------------------------
+
+function app_url(): string
+{
+    return rtrim(getenv('APP_URL') ?: '', '/');
+}
+
+function site_url(string $path): string
+{
+    return app_url() . '/' . ltrim($path, '/');
+}
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $route = basename($path);
@@ -29,6 +42,20 @@ if ($route === 'api') {
 if ($route === 'api-car.php' || $route === 'car.php') {
     $dir = basename(dirname($path));
     // handle /api/car.php
+}
+
+// --- Health -----------------------------------------------------------
+
+if ($route === 'health') {
+    page_health();
+    exit;
+}
+
+// --- OpenSpec API ----------------------------------------------------
+
+if (str_starts_with($path, '/api/openspecs')) {
+    openspec_api_index();
+    exit;
 }
 
 // Detect /api/*
@@ -50,6 +77,11 @@ if (str_starts_with($path, '/api/')) {
 
 if ($route === 'car.php' || $route === 'car') {
     page_car($_GET['id'] ?? '');
+    exit;
+}
+
+if ($route === 'openspecs' || $route === 'openspec') {
+    page_openspecs();
     exit;
 }
 
@@ -91,7 +123,7 @@ function api_car_summary(array $c): array
         'avg_annual_repair_czk' => $c['avg_annual_repair_czk'],
         'common_failures' => $c['common_failures'],
         'timeless_note' => $c['timeless_note'] ?? null,
-        'url' => '/car.php?id=' . urlencode($c['id']),
+        'url' => site_url('/car.php?id=' . urlencode($c['id'])),
     ];
 }
 
@@ -113,6 +145,139 @@ function api_one(string $id): void
             similar_cars($cars, $id)
         ),
     ]);
+}
+
+function openspec_api_index(): void
+{
+    $artifact = $_GET['artifact'] ?? null;
+    $change = $_GET['change'] ?? null;
+
+    if ($artifact && $change) {
+        openspec_api_artifact($change, $artifact, $_GET['cap'] ?? null);
+        return;
+    }
+
+    json(openspec_index());
+}
+
+function openspec_api_artifact(string $change, string $artifact, ?string $cap): void
+{
+    $dir = openspec_dir() . '/changes/' . $change;
+    if (!is_dir($dir)) {
+        http_response_code(404);
+        echo '<p class="gray">Change not found.</p>';
+        return;
+    }
+
+    $content = null;
+    switch ($artifact) {
+        case 'proposal': $content = openspec_read($dir . '/proposal.md'); break;
+        case 'design':   $content = openspec_read($dir . '/design.md'); break;
+        case 'tasks':    $content = openspec_read($dir . '/tasks.md'); break;
+        case 'spec':
+            if ($cap) $content = openspec_read($dir . '/specs/' . $cap . '/spec.md');
+            break;
+    }
+
+    if ($content === null) {
+        http_response_code(404);
+        echo '<p class="gray">Artifact not found.</p>';
+        return;
+    }
+
+    echo markdown_html($content);
+}
+
+/**
+ * Minimal markdown → HTML. Covers headings, lists, code, bold, inline code,
+ * links, blockquotes, horizontal rules. Good enough for OpenSpec artifacts.
+ */
+function markdown_html(string $md): string
+{
+    $lines = explode("\n", $md);
+    $html = '';
+    $inList = false;
+
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+
+        // empty line closes a list
+        if ($trimmed === '') {
+            if ($inList) { $html .= '</ul>'; $inList = false; }
+            continue;
+        }
+
+        // horizontal rule
+        if (preg_match('/^---+$/', $trimmed)) {
+            if ($inList) { $html .= '</ul>'; $inList = false; }
+            $html .= '<hr class="bt b--dark-gray mv3">';
+            continue;
+        }
+
+        // headings
+        if (preg_match('/^(#{1,6})\s+(.+)$/', $trimmed, $m)) {
+            if ($inList) { $html .= '</ul>'; $inList = false; }
+            $level = strlen($m[1]);
+            $text = htmlspecialchars($m[2]);
+            $tag = 'h' . $level;
+            $class = $level <= 2 ? 'f4 fw7 near-white mt4 mb2' : 'f5 fw7 near-white mt3 mb2';
+            $html .= "<{$tag} class=\"{$class}\">{$text}</{$tag}>";
+            continue;
+        }
+
+        // blockquote
+        if (preg_match('/^>\s?(.+)$/', $trimmed, $m)) {
+            if ($inList) { $html .= '</ul>'; $inList = false; }
+            $html .= '<blockquote class="bl b--accent pl3 pl4-l mv3 silver">' . inline($m[1]) . '</blockquote>';
+            continue;
+        }
+
+        // checkbox list item (tasks)
+        if (preg_match('/^- \[([ x])\]\s+(.+)$/', $trimmed, $m)) {
+            if (!$inList) { $html .= '<ul class="list pl0 mv2">'; $inList = true; }
+            $checked = $m[1] === 'x';
+            $icon = $checked ? '☑' : '☐';
+            $class = $checked ? 'gray strike' : 'near-white';
+            $html .= "<li class=\"{$class} pv1\"><span class=\"mr2\">{$icon}</span>" . inline($m[2]) . '</li>';
+            continue;
+        }
+
+        // unordered list item
+        if (preg_match('/^[-*]\s+(.+)$/', $trimmed, $m)) {
+            if (!$inList) { $html .= '<ul class="list pl0 mv2">'; $inList = true; }
+            $html .= '<li class="near-white pv1">• ' . inline($m[1]) . '</li>';
+            continue;
+        }
+
+        // ordered list
+        if (preg_match('/^\d+\.\s+(.+)$/', $trimmed, $m)) {
+            if (!$inList) { $html .= '<ol class="list pl0 mv2">'; $inList = true; }
+            $html .= '<li class="near-white pv1">' . inline($m[1]) . '</li>';
+            continue;
+        }
+
+        // code block marker — just render as-is for simplicity
+        if (strncmp($trimmed, '```', 3) === 0) {
+            continue; // skip fence lines
+        }
+
+        // paragraph
+        if ($inList) { $html .= '</ul>'; $inList = false; }
+        $html .= '<p class="lh-copy near-white mv2">' . inline($line) . '</p>';
+    }
+    if ($inList) $html .= '</ul>';
+
+    return $html;
+}
+
+/** Inline markdown: bold, inline code, links. */
+function inline(string $text): string
+{
+    $text = htmlspecialchars($text);
+    $text = preg_replace('/`([^`]+)`/', '<code class="bg-white-10 ph1 br2 f6">$1</code>', $text);
+    $text = preg_replace('/\*\*(.+?)\*\*/', '<strong class="near-white">$1</strong>', $text);
+    $text = preg_replace('/\[([^\]]+)\]\(([^\)]+)\)/', '<a href="$2" class="accent-color link hover-white">$1</a>', $text);
+    return $text;
 }
 
 function json(array $payload, int $code = 200): void
@@ -147,4 +312,26 @@ function page_car(string $id): void
     $projection = project_to_target($car, $annual_km);
     $similar = similar_cars($cars, $id);
     require __DIR__ . '/views/car.php';
+}
+
+function page_openspecs(): void
+{
+    $index = openspec_index();
+    $title = 'OpenSpec — specs & changes';
+    require __DIR__ . '/views/openspecs.php';
+}
+
+function page_health(): void
+{
+    $path = __DIR__ . '/data/cars.json';
+    if (!is_file($path)) {
+        json(['status' => 'error', 'reason' => 'data file missing'], 503);
+        return;
+    }
+    $data = json_decode(file_get_contents($path), true);
+    if (!is_array($data) || !isset($data['cars']) || !is_array($data['cars'])) {
+        json(['status' => 'error', 'reason' => 'data file malformed'], 503);
+        return;
+    }
+    json(['status' => 'ok', 'cars' => count($data['cars'])]);
 }

@@ -122,7 +122,7 @@ function card(array $c): string
         ? '<span class="f6 accent-color bb b--accent pb1" title="' . htmlspecialchars($c['timeless_note'] ?? '') . '">TIMELESS</span>'
         : '';
     return '
-    <a href="/car.php?id=' . urlencode($c['id']) . '"
+    <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '"
        class="link bg-white-05 br3 pa4 hover-bg-white-10 transition flex flex-column justify-between w-100 mw-33 mw4-l">
       <div>
         <div class="flex items-center justify-between mb2">
