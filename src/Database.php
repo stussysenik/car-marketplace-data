@@ -13,14 +13,54 @@ function db(): PDO
         $pdo->exec('PRAGMA journal_mode=WAL');
         $pdo->exec('PRAGMA foreign_keys=ON');
 
-        // Check if schema is already applied
-        $tableExists = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='cars'")->fetch();
-        if (!$tableExists) {
-            $schema = file_get_contents(__DIR__ . '/../data/schema.sql');
-            $pdo->exec($schema);
-        }
+        // Apply CREATE IF NOT EXISTS statements on every boot so new additive
+        // tables reach existing databases as well as fresh installations.
+        $schema = file_get_contents(__DIR__ . '/../data/schema.sql');
+        $pdo->exec($schema);
+        migrate_inventory_metadata($pdo);
     }
     return $pdo;
+}
+
+function inventory_source_key(?string $name): string
+{
+    $key = strtolower(trim((string) $name));
+    $key = preg_replace('/[^a-z0-9]+/', '-', $key) ?: 'unknown';
+    return trim($key, '-');
+}
+
+function migrate_inventory_metadata(PDO $pdo): void
+{
+    $now = date('c');
+    $pdo->exec("UPDATE sources SET access_mode = 'manual', enabled = 0 WHERE source_key IN ('unknown-source', 'unknown')");
+    $cars = $pdo->query('SELECT id, image_url, source_name, scraped_at FROM cars')->fetchAll();
+    $sourceStmt = $pdo->prepare(
+        'INSERT OR IGNORE INTO sources (source_key, name, access_mode, countries, enabled, configured_at) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    $observationStmt = $pdo->prepare(
+        'INSERT OR IGNORE INTO listing_observations (car_id, source_key, observed_at, last_seen_at, availability) VALUES (?, ?, ?, ?, ?)'
+    );
+    $mediaStmt = $pdo->prepare(
+        'INSERT OR IGNORE INTO listing_media (car_id, source_key, media_url, provenance, status, fetched_at) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+
+    foreach ($cars as $car) {
+        $name = $car['source_name'] ?: 'Unknown source';
+        $key = inventory_source_key($name);
+        $isUnknown = strtolower($name) === 'unknown source';
+        $mode = str_contains(strtolower($name), 'curated') || $isUnknown ? 'manual' : 'open';
+        $sourceStmt->execute([$key, $name, $mode, '[]', $isUnknown ? 0 : 1, $now]);
+        $observed = $car['scraped_at'] ?: $now;
+        $observationStmt->execute([$car['id'], $key, $observed, $observed, 'available']);
+
+        if ($car['image_url']) {
+            $isReference = str_contains($car['image_url'], '/assets/') || $mode === 'manual';
+            $mediaStmt->execute([
+                $car['id'], $key, $car['image_url'], $isReference ? 'reference' : 'advert',
+                $isReference ? 'verified' : 'unverified', $now,
+            ]);
+        }
+    }
 }
 
 /**
@@ -42,18 +82,20 @@ function seed_from_json(): void
         $cars = $json['cars'];
         $now = date('c');
 
-        $carStmt = $db->prepare('INSERT INTO cars (id, make, model, trim, year, mileage_km, price_czk, fuel, transmission, body_type, image_url, longevity_score, avg_annual_repair_czk, timeless, timeless_note, scraped_at, source_url, source_name, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $carStmt = $db->prepare('INSERT INTO cars (id, make, model, trim, year, mileage_km, price_czk, fuel, transmission, body_type, exterior_color, image_url, longevity_score, avg_annual_repair_czk, timeless, timeless_note, scraped_at, source_url, source_name, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 
-        $repairStmt = $db->prepare('INSERT INTO repair_items (car_id, part, category, trigger_km, cost_czk, labor_hours, difficulty) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        $repairStmt = $db->prepare('INSERT INTO repair_items (car_id, part, category, trigger_km, cost_czk, labor_hours, difficulty, source_urls, cost_trend, aftermarket_cost_czk, used_cost_czk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 
         $categoryMap = [
-            'Water pump' => 'engine', 'Timing belt + water pump' => 'engine',
+            'Water pump' => 'engine', 'Water pump (electric)' => 'engine',
+            'Timing belt + water pump' => 'engine',
             'Timing chain' => 'engine', 'Oil filter housing gasket leak' => 'engine',
             'High-pressure fuel pump (HPFP)' => 'engine', 'Injectors (N54)' => 'engine',
             'Turbocharger' => 'engine', 'Turbocharger (rebuild)' => 'engine',
             'Turbocharger (carbon/actuator)' => 'engine', 'Turbo wastegate rattle / replacement' => 'engine',
             'EGR valve' => 'exhaust', 'EGR valve + cooler clean/replace' => 'exhaust',
             'DPF (diesel particulate filter)' => 'exhaust', 'DPF' => 'exhaust',
+            'Diesel particulate filter' => 'exhaust',
             'Catalytic converter' => 'exhaust', 'Catalytic converter (wear)' => 'exhaust',
             'Oxygen sensor' => 'exhaust',
             'Brake pads + rotors (full set)' => 'brakes', 'Brake pads + rotors (full)' => 'brakes',
@@ -80,7 +122,7 @@ function seed_from_json(): void
                 $c['id'], $c['make'], $c['model'], $c['trim'] ?? null,
                 $c['year'], $c['mileage_km'], $c['price_czk'],
                 $c['fuel'], $c['transmission'], $c['body_type'] ?? null,
-                $c['image_url'] ?? null, $c['longevity_score'],
+                $c['exterior_color'] ?? null, $c['image_url'] ?? null, $c['longevity_score'],
                 $c['avg_annual_repair_czk'], $c['timeless'] ? 1 : 0,
                 $c['timeless_note'] ?? null, $now, $c['source_url'] ?? null, $c['source_name'] ?? null,
                 $c['lat'] ?? null, $c['lng'] ?? null,
@@ -97,6 +139,10 @@ function seed_from_json(): void
                 $repairStmt->execute([
                     $c['id'], $f['part'], $cat, $f['trigger_km'], $f['cost_czk'],
                     $labor, $difficulty,
+                    isset($f['source_urls']) ? json_encode($f['source_urls']) : null,
+                    $f['cost_trend'] ?? null,
+                    $f['aftermarket_cost_czk'] ?? null,
+                    $f['used_cost_czk'] ?? null,
                 ]);
             }
         }

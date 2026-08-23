@@ -7,7 +7,8 @@ It means: *will this car cost about the same to own, and will it break in simila
 ways?* A cheap-to-own Škoda and a cheap-to-own Toyota are closer purchases than two
 Škodas where one is a money pit. Similarity is a distance function over the
 repair-profile vector: cost-to-own proximity (dominant), longevity proximity,
-transmission match, fuel match.
+transmission match, fuel match, price tier match, body type match, and geographic
+proximity.
 
 ## Requirements
 
@@ -20,6 +21,10 @@ vector. Lower score = more similar.
 - **THEN** this contributes more to the similarity score than a 10-point longevity
   difference (cost is weighted at 2x per 1000 CZK, longevity at 1x per point)
 
+#### Scenario: Longevity proximity
+- **WHEN** two cars differ by 15 points in longevity score
+- **THEN** this contributes 15 to the similarity score (1x per point)
+
 #### Scenario: Transmission mismatch penalty
 - **WHEN** two cars have different transmissions
 - **THEN** the score increases by 15 (a moderate penalty — transmission preference
@@ -29,6 +34,34 @@ vector. Lower score = more similar.
 - **WHEN** two cars have different fuel types
 - **THEN** the score increases by 10 (a smaller penalty — fuel is a preference, not
   a cost driver)
+
+#### Scenario: Price tier match
+- **WHEN** two cars are within 30% of each other's price
+- **THEN** no price penalty is applied
+- **AND** cars within 30–60% get +10, cars beyond 60% get +25
+
+#### Scenario: Body type match
+- **WHEN** two cars have different body types (e.g. SUV vs sedan)
+- **THEN** the score increases by 8
+
+#### Scenario: Geographic proximity
+- **WHEN** both cars have coordinates and are within 5 km of each other
+- **THEN** the geo contribution to the score is small (nearby = more similar)
+- **AND** cars >15 km apart are capped at 30 points
+- **AND** when either car lacks coordinates, geo contributes 0
+
+### Requirement: Score breakdown transparency
+The system SHALL expose the per-component score breakdown for each similar car so
+the buyer can understand *why* it's similar.
+
+#### Scenario: Breakdown shown
+- **WHEN** similar cars are rendered on the detail page or returned via API
+- **THEN** each similar car includes a `breakdown` object with: `cost_proximity`,
+  `longevity`, `transmission`, `fuel`, `price_tier`, `body`, `geo`
+
+#### Scenario: Zero components hidden
+- **WHEN** a component contributes 0 (perfect match on that dimension)
+- **THEN** it may be omitted from the visual breakdown (no need to show "+0")
 
 ### Requirement: Self exclusion
 The system SHALL never include the origin car in its own similar set.

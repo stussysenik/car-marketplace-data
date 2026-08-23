@@ -153,25 +153,195 @@ def parse_sbazar_listing(html: str, url: str) -> dict | None:
 
 
 # ── parts catalog scraper ─────────────────────────────
+#
+# autodoc.cz sits behind Cloudflare's JS challenge, which a plain HTTP client
+# cannot pass. We drive a headless Chromium (playwright): warm the homepage to
+# clear the challenge, then read each search result page. Selectors target the
+# `listing-item-inline` product cards (name + `product-price-new-wrap` price).
+
+# Our canonical repair-item names → Czech search queries on autodoc.cz.
+# Only parts we have a keyword for are scraped; unknown parts are skipped.
+PART_KEYWORDS = {
+    "Water pump": "vodní čerpadlo",
+    "Water pump (electric)": "elektrické vodní čerpadlo",
+    "Timing belt + water pump": "řasový řemen s vodním čerpadlem",
+    "Timing chain": "řetěz rozvodu",
+    "Oil filter housing gasket leak": "těsnění krytu olejového filtru",
+    "High-pressure fuel pump (HPFP)": "vysokotlaké palivové čerpadlo",
+    "Injectors (N54)": "vstřikovače",
+    "Turbocharger": "turbodmychadlo",
+    "Turbocharger (rebuild)": "turbodmychadlo",
+    "Turbocharger (carbon/actuator)": "turbodmychadlo",
+    "EGR valve": "ventil EGR",
+    "EGR valve + cooler clean/replace": "ventil EGR",
+    "DPF (diesel particulate filter)": "filtr pevných částic DPF",
+    "DPF": "filtr pevných částic DPF",
+    "Catalytic converter": "katalyzátor",
+    "Oxygen sensor": "lambda sonda",
+    "Brake pads + rotors (full set)": "brzdové destičky a kotouče",
+    "Brake pads + rotors (full)": "brzdové destičky a kotouče",
+    "Brakes (pads+rotors all)": "brzdové destičky a kotouče",
+    "Front suspension bushings": "silentbloky přední náprava",
+    "Struts (front pair)": "tlumiče přední",
+    "Air suspension strut (if equipped)": "vzduchový tlumič",
+    "Air suspension strut (Airmatic, rear)": "vzduchový tlumič zadní",
+    "Fuel pump": "palivové čerpadlo",
+    "Camshaft position sensor": "snímač valového hřídele",
+    "Transmission service (full)": "servis převodovky",
+    "Clutch kit": "spojka sestava",
+    "Clutch kit (heavy duty)": "spojka sestava",
+    "Dual-mass flywheel + clutch": "dvouhmotové setrvačník a spojka",
+    "DSG mechatronic unit": "mechatronik DSG",
+    "DSG service (if auto) / Clutch (if manual)": "servis DSG",
+    "Injection pump service": "servis vstřikovače",
+    "Front axle seals + wheel bearings": "zalisování přední náprava",
+    "Leaf spring bushings": "žabice listových pružin",
+    "Motor mounts (set of 3)": "podělovače motoru",
+    "Window regulators (rear)": "zadní okenní mechanismus",
+    "Coil pack + spark plugs": "zapašovací cívka a svíčky",
+    "7G-Tronic conductor plate": "vodící deska 7G-Tronic",
+    "CV axle boots": "kryty nábojů kol",
+}
+
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+
+def fetch_search_html(page, keyword, timeout=25000):
+    """Load an autodoc.cz search page and return rendered HTML.
+
+    autodoc.cz sits behind Cloudflare. The challenge clears on the homepage but
+    re-triggers when the SPA re-navigates to search in rapid succession. We wait
+    on the actual product selector (reliable signal the data has rendered) and,
+    if it never appears, recover by re-warming the homepage and retrying.
+    """
+    search_url = "https://www.autodoc.cz/search?keyword=" + keyword.replace(" ", "%20")
+
+    for attempt in range(3):
+        page.goto(search_url, wait_until="commit", timeout=timeout)
+        try:
+            page.wait_for_selector(".listing-item-inline__product-name", timeout=15000)
+        except Exception:
+            # Products never rendered — likely a challenge re-trigger. Recover
+            # by re-warming the homepage before trying again.
+            page.goto("https://www.autodoc.cz/", wait_until="commit", timeout=timeout)
+            for _ in range(8):
+                time.sleep(2)
+                if "AUTODOC" in page.title():
+                    break
+            time.sleep(2)
+            continue
+
+        # Selector matched; grab content (retry the transient SPA-routing error).
+        for _ in range(5):
+            try:
+                return page.content()
+            except Exception:
+                time.sleep(1.5)
+        try:
+            return page.content()
+        except Exception:
+            return ""
+
+    return ""
+
+
+def parse_autodoc_results(html):
+    """Parse a search page into `{part_number, name, price_czk}` dicts.
+
+    Price is in Czech format: main units + superscript decimal + " Kč"
+    (e.g. "309, <sup>99</sup> Kč" → 310 Kč rounded).
+    """
+    blocks = re.split(r"listing-item-inline__product-name", html)[1:]
+    results = []
+    for block in blocks:
+        nm = re.match(r"[^>]*>([^<]+)<", block)
+        if not nm:
+            continue
+        name = nm.group(1).strip()
+        pm = re.search(r"product-price-new-wrap[^>]*>(.*?)</div>", block, re.S)
+        price_czk = None
+        if pm:
+            sup = re.search(r"superscript[^>]*>(\d+)<", pm.group(1))
+            main = re.match(r"([\d.,\s]+)", pm.group(1).strip())
+            if main:
+                whole = main.group(1).replace(" ", "").replace("\xa0", "").replace(",", "").replace(".", "")
+                try:
+                    price_czk = int(whole)
+                    if sup:
+                        # superscent is the decimal part: 309 + 99 → 309.99
+                        price_czk = round(price_czk + int(sup.group(1)) / 100)
+                except ValueError:
+                    price_czk = None
+        part_number = name.split()[0] if name else ""
+        results.append({
+            "part_number": part_number,
+            "name": name,
+            "price_czk": price_czk,
+        })
+    return results
+
 
 def scrape_parts():
-    """Scrape parts prices from autodoc.cz for tracked repair items."""
+    """Scrape parts prices from autodoc.cz for tracked repair items.
+
+    Each keyword gets a fresh browser context — Cloudflare flags accumulate on
+    a shared context and break rapid successive searches, so we isolate every
+    search. Each tracked part is searched by its Czech keyword and the cheapest
+    priced result is recorded.
+    """
+    from playwright.sync_api import sync_playwright
+
     db = get_db()
-    items = db.execute("SELECT DISTINCT part FROM repair_items").fetchall()
+    parts = [r["part"] for r in db.execute(
+        "SELECT DISTINCT part FROM repair_items"
+    ).fetchall()]
     now = datetime.now(timezone.utc).isoformat()
 
-    for item in items:
-        part = item["part"]
-        # In a real scraper, we'd search autodoc.cz for this part
-        # For now, insert a placeholder price history entry
-        # TODO: implement actual scraping logic
-        db.execute(
-            "INSERT INTO parts_price_history (part_name, source, price_czk, scraped_at) VALUES (?, ?, ?, ?)",
-            (part, "autodoc.cz", 0, now),
+    keywords = [(p, PART_KEYWORDS[p]) for p in parts if p in PART_KEYWORDS]
+    if not keywords:
+        return
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            headless=True, args=["--no-sandbox", "--disable-blink-features=AutomationControlled"]
         )
 
-    db.commit()
+        for part, keyword in keywords:
+            try:
+                html = _scrape_keyword(browser, keyword)
+                results = parse_autodoc_results(html)
+                priced = [r for r in results if r["price_czk"]]
+                if not priced:
+                    print(f"  {part} -> no priced results")
+                    continue
+                cheapest = min(priced, key=lambda r: r["price_czk"])
+                db.execute(
+                    "INSERT INTO parts_price_history (part_name, source, price_czk, scraped_at) VALUES (?, ?, ?, ?)",
+                    (part, "autodoc.cz", cheapest["price_czk"], now),
+                )
+                db.commit()
+                print(f"  {part} -> {cheapest['price_czk']} Kc")
+            except Exception as e:
+                print(f"  autodoc scrape failed for '{part}': {e}")
+
+        browser.close()
+
     compute_cost_trends()
+
+
+def _scrape_keyword(browser, keyword):
+    """Scrape one keyword in a fresh browser context (avoids CF tainting)."""
+    context = browser.new_context(
+        user_agent=BROWSER_UA, locale="cs-CZ", viewport={"width": 1440, "height": 900}
+    )
+    try:
+        page = context.new_page()
+        return fetch_search_html(page, keyword)
+    finally:
+        context.close()
 
 
 def compute_cost_trends():
@@ -249,6 +419,7 @@ def upsert_car(car: dict) -> tuple[int, int]:
             car["scraped_at"], car["source_url"], car["source_name"],
             car["id"],
         ))
+        record_listing_observation(db, car)
         db.commit()
         return (0, 1)
     else:
@@ -266,8 +437,29 @@ def upsert_car(car: dict) -> tuple[int, int]:
             car["timeless_note"], car["scraped_at"], car["source_url"],
             car["source_name"],
         ))
+        record_listing_observation(db, car)
         db.commit()
         return (1, 0)
+
+
+def record_listing_observation(db: sqlite3.Connection, car: dict) -> None:
+    """Persist source, freshness, and advert-media evidence for one listing."""
+    source_name = car.get("source_name") or "unknown-source"
+    source_key = re.sub(r"[^a-z0-9]+", "-", source_name.lower()).strip("-") or "unknown"
+    observed_at = car.get("scraped_at") or datetime.now(timezone.utc).isoformat()
+    db.execute(
+        "INSERT OR IGNORE INTO sources (source_key, name, access_mode, countries, enabled, configured_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (source_key, source_name, "manual" if source_key == "unknown-source" else "open", '["CZ"]', 0 if source_key == "unknown-source" else 1, observed_at),
+    )
+    db.execute(
+        "INSERT OR IGNORE INTO listing_observations (car_id, source_key, observed_at, last_seen_at, availability) VALUES (?, ?, ?, ?, 'available')",
+        (car["id"], source_key, observed_at, observed_at),
+    )
+    if car.get("image_url"):
+        db.execute(
+            "INSERT OR IGNORE INTO listing_media (car_id, source_key, media_url, provenance, status, fetched_at) VALUES (?, ?, ?, 'advert', 'unverified', ?)",
+            (car["id"], source_key, car["image_url"], observed_at),
+        )
 
 
 # ── main ─────────────────────────────────────────────

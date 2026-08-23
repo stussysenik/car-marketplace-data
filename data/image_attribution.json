@@ -1,0 +1,130 @@
+[
+  {
+    "id": "lexus-rx350-2012-manual",
+    "status": "ok",
+    "filename": "2012 Lexus RX 350 (GGL15R) Luxury wagon (2012-09-01) 01.jpg",
+    "size": 2640203,
+    "cached": true
+  },
+  {
+    "id": "infiniti-fx35-2005",
+    "status": "ok",
+    "filename": "2003-2005 Infiniti FX35.jpg",
+    "size": 202989,
+    "cached": true
+  },
+  {
+    "id": "acura-tl-2007-manual",
+    "status": "ok",
+    "filename": "Acura TL 2007.jpg",
+    "size": 78689,
+    "cached": true
+  },
+  {
+    "id": "toyota-landcruiser-2005",
+    "status": "ok",
+    "filename": "Toyota Land Cruiser 120 D-4D front.jpg",
+    "size": 2517642,
+    "cached": true
+  },
+  {
+    "id": "honda-civic-2014-manual",
+    "status": "ok",
+    "filename": "Honda Civic MK9 (UK).jpg",
+    "size": 242979,
+    "cached": true
+  },
+  {
+    "id": "skoda-octavia-2016",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "\u0160koda Octavia III 01 China 2016-04-16.jpg"
+  },
+  {
+    "id": "vw-passat-2015-dsg",
+    "status": "ok",
+    "filename": "Volkswagen Passat Variant B8 rr.jpg",
+    "size": 484392,
+    "cached": true
+  },
+  {
+    "id": "bmw-335i-2010-n54",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "BMW 335is E93 (5228079021).jpg"
+  },
+  {
+    "id": "toyota-camry-2015",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "Toyota Camry Classical 02 China 2015-04-20.jpg"
+  },
+  {
+    "id": "mazda-3-2015-manual",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "2015 Mazda3 i Sport 5-door, rear right, 10-29-2023.jpg"
+  },
+  {
+    "id": "kia-sportage-2017",
+    "status": "no_url",
+    "filename": "2017 Kia Sportage (QL) SX Diesel 2.0 AWD (2019-04-13) 01.jpg"
+  },
+  {
+    "id": "mercedes-e220-2012",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "Mercedes-Benz E220 W124 (6644791795).jpg"
+  },
+  {
+    "id": "volvo-xc60-2018",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "2018 Volvo XC60 Momentum Pro D4 AWD Auto.jpg"
+  },
+  {
+    "id": "mercedes-c205-2016",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "2016 Mercedes-Benz C-Class, Windsor, Ontario, 2025-07-01.jpg"
+  },
+  {
+    "id": "audi-a4-2012",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "Audi A4 2012.jpg"
+  },
+  {
+    "id": "ford-focus-2015",
+    "status": "ok",
+    "filename": "2015 Ford Focus Titanium 1.0 Front.jpg",
+    "size": 5379261,
+    "cached": true
+  },
+  {
+    "id": "subaru-outback-2016",
+    "status": "ok",
+    "filename": "2015 Subaru Outback (BS9 MY15) 2.5i Premium station wagon (2016-04-29) 01.jpg",
+    "size": 337453,
+    "cached": true
+  },
+  {
+    "id": "porsche-911-2012",
+    "status": "ok",
+    "filename": "2013 Porsche 911 Carrera 4S (991) (9626546987).jpg",
+    "size": 2043876,
+    "cached": true
+  },
+  {
+    "id": "dacia-duster-2019",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "Dacia Duster 2019 model.jpg"
+  },
+  {
+    "id": "peugeot-308-2018",
+    "status": "error",
+    "error": "Persistent 429 downloading image",
+    "filename": "2018 Peugeot 308 Active 1.2 Front.jpg"
+  }
+]
