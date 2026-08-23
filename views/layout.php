@@ -4,16 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= htmlspecialchars($title ?? 'Timeless — know the car you buy') ?></title>
-  <meta name="description" content="Know which car to buy by what it actually costs to keep alive to 200,000 km. Repair cost, common failures, longevity. Prague.">
+  <meta name="description" content="Know what a used car will cost before you commit. Timeless maps repair risk, longevity, price context, and total cost to 200,000 km.">
   <meta property="og:title" content="<?= htmlspecialchars($title ?? 'Timeless — know the car you buy') ?>">
-  <meta property="og:description" content="Know which car to buy by what it costs to keep alive to 200k km — repair cost, common failures, longevity, and real-time market price.">
+  <meta property="og:description" content="Repair risk, longevity, price context, and total cost to 200,000 km — before you commit to a used car.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="<?= site_url($_SERVER['REQUEST_URI'] ?? '/') ?>">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="<?= site_url(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH)) ?>">
   <link rel="stylesheet" href="https://unpkg.com/tachyons@4.12.0/css/tachyons.min.css">
   <link rel="stylesheet" href="/assets/app.css">
-  <link rel="stylesheet" href="/assets/carousel.css">
   <script>
     (function() {
       var t = localStorage.getItem('theme');
@@ -30,7 +29,7 @@
         <a href="/">feed</a>
         <a href="/analytics">analytics</a>
         <a href="/methodology">methodology</a>
-        <a href="/faq">pricing & faq</a>
+        <a href="/faq">buyer report · 299 Kč</a>
         <a href="/openspecs">specs</a>
         <a href="/api/cars">api</a>
         <a href="/health">health</a>

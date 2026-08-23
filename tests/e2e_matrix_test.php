@@ -60,12 +60,12 @@ function assert_route(string $uri, int $expectedCode = 200, ?string $contains = 
 }
 
 // 1. Core HTML views
-assert_route('/', 200, 'Buy the car, not the repair bill');
+assert_route('/', 200, 'Know the cost before you commit');
 assert_route('/analytics', 200, 'analytics');
 assert_route('/methodology', 200, 'Calculation Methodology');
 assert_route('/terms', 200, 'Terms of Service');
 assert_route('/privacy', 200, 'Privacy Policy');
-assert_route('/faq', 200, 'Frequently Asked Questions');
+assert_route('/faq', 200, 'Buyer Decision Report');
 assert_route('/robots.txt', 200, 'User-agent');
 assert_route('/sitemap.xml', 200, 'urlset');
 assert_route('/openspecs', 200, 'OpenSpec');

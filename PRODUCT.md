@@ -4,8 +4,8 @@ Locked 2026-08-21. Anything not on this page is a later change.
 
 ## The product, in one line
 
-**Know which car to buy by what it costs to keep alive to 200 km — repair cost,
-common failures, longevity, and real-time market price — not by the sticker price.**
+**Know which car to buy by what it may cost to keep alive to 200,000 km — repair
+cost, common failures, longevity, and price context — not by the sticker price.**
 API-first, viewer-second. Live data from Prague classifieds.
 
 ## The philosophy
@@ -17,8 +17,8 @@ Knowing your machine. The cars that are engineered to be tended to and to last �
 ## What a person can do
 
 1. **Find cars.** Browse cars available (Prague-sourced), filtered by longevity,
-   cost-to-own, make, price, transmission, fuel, body type. Real-time data from
-   sbazar.cz and other classifieds.
+   cost-to-own, make, price, transmission, fuel, body type. Curated and, when
+   verified, source-backed data from Czech classifieds.
 2. **See the true cost.** For any car: average annual repair cost, the most common
    failure parts with their typical trigger mileage and price, and a year-by-year
    projection to 200k km.

@@ -6,110 +6,52 @@
  *  - Architectural Primitive Presets (Fewest Moving Parts, NA Only, Timing Chain, Bulletproof, Snipe)
  *  - Persisted Saved Picks Engine (Client-side localStorage + Filter)
  *  - Reader's Mode / Dieter Rams High-Density Comparison Matrix
- *  - Real-time Faceted Search with htmx & Alpine.js
+ *  - Instant Faceted Search with htmx & Alpine.js
  */
 ob_start();
+$leadCar = $cars[0] ?? null;
 ?>
 
 <section class="hero">
   <div class="u-flex u-flex-between u-flex-wrap u-gap-3" style="align-items:flex-end">
     <div>
-      <div class="u-flex u-gap-2 u-mb-2" style="align-items:center">
-        <span class="tag tag--timeless">SCANDINAVIAN AUTOMOTIVE INTELLIGENCE</span>
-        <span class="text-xs text-tertiary">208 verified open-data dossiers · Prague & Regional Czech Market</span>
-      </div>
-      <h1>Buy the car, not the repair bill.</h1>
-      <p class="lead">Every vehicle ranked deterministically by mechanical simplicity, component wear triggers, real-world catalog repair pricing, and <strong>200,000 km total cost of ownership</strong>.</p>
+      <!-- <div class="u-flex u-gap-2 u-mb-2" style="align-items:center">
+        <span class="tag tag--timeless">BUYER INTELLIGENCE FOR REAL PEOPLE</span>
+        <span class="text-xs text-tertiary">208 curated dossiers · Prague & Czech market</span>
+      </div> -->
+      <!-- <h1>Know the cost before you commit.</h1> -->
+      <!-- <p class="lead">Timeless turns a confusing used-car listing into a clear decision: what will wear out, what it may cost, and whether the asking price makes sense through <strong>200,000 km</strong>.</p> -->
+      <!-- <div class="u-flex u-flex-wrap u-gap-2 u-mt-4" style="align-items:center">
+        <?php if ($leadCar): ?>
+          <a class="btn-apply" href="<?= site_url('/car.php?id=' . urlencode($leadCar['id'])) ?>">See a decision-ready car →</a>
+        <?php endif; ?>
+        <a class="btn-secondary" href="/methodology">See how the model works</a>
+      </div> -->
     </div>
   </div>
+  <!-- <div class="hero-proof u-mt-5" aria-label="What every listing includes">
+    <div><strong class="u-text-mono">200k</strong><span>km ownership horizon</span></div>
+    <div><strong class="u-text-mono">4</strong><span>decision signals per car</span></div>
+    <div><strong class="u-text-mono">299 Kč</strong><span>one-time full report</span></div>
+  </div> -->
 </section>
 
-<!-- Unified Feed Container with Alpine.js & htmx -->
-<div x-data='{
-  preset: "<?= htmlspecialchars($f['preset'] ?? '') ?>",
-  q: "<?= htmlspecialchars($f['q'] ?? $f['search'] ?? '') ?>",
-  min_longevity: "<?= htmlspecialchars($f['min_longevity'] ?? '') ?>",
-  max_price: "<?= htmlspecialchars($f['max_price'] ?? '') ?>",
-  max_mileage: "<?= htmlspecialchars($f['max_mileage'] ?? '') ?>",
-  make: "<?= htmlspecialchars($f['make'] ?? '') ?>",
-  transmission: "<?= htmlspecialchars($f['transmission'] ?? '') ?>",
-  fuel: "<?= htmlspecialchars($f['fuel'] ?? '') ?>",
-  body_type: "<?= htmlspecialchars($f['body_type'] ?? '') ?>",
-  sort: "<?= htmlspecialchars($_GET['sort'] ?? 'deal') ?>",
-  view: localStorage.getItem("timeless_view") || "gallery",
-  saved_picks: JSON.parse(localStorage.getItem("timeless_saved_picks") || "[]"),
-  lat: "<?= htmlspecialchars($f['lat'] ?? '') ?>",
-  lng: "<?= htmlspecialchars($f['lng'] ?? '') ?>",
-  max_dist_km: "<?= htmlspecialchars($f['max_dist_km'] ?? '') ?>",
-
-  setView(v) {
-    this.view = v;
-    localStorage.setItem("timeless_view", v);
-  },
-
-  isSaved(id) {
-    return this.saved_picks.includes(id);
-  },
-
-  toggleSave(id) {
-    if (this.isSaved(id)) {
-      this.saved_picks = this.saved_picks.filter(x => x !== id);
-    } else {
-      this.saved_picks.push(id);
-    }
-    localStorage.setItem("timeless_saved_picks", JSON.stringify(this.saved_picks));
-    if (this.preset === "saved") {
-      this.apply();
-    }
-  },
-
-  setPreset(p) {
-    this.preset = (this.preset === p) ? "" : p;
-    this.apply();
-  },
-
-  qs() {
-    const p = new URLSearchParams();
-    if (this.preset) p.set("preset", this.preset);
-    if (this.preset === "saved" && this.saved_picks.length > 0) {
-      p.set("saved_ids", this.saved_picks.join(","));
-    }
-    if (this.q) p.set("q", this.q);
-    if (this.min_longevity) p.set("min_longevity", this.min_longevity);
-    if (this.max_price) p.set("max_price", this.max_price);
-    if (this.max_mileage) p.set("max_mileage", this.max_mileage);
-    if (this.make) p.set("make", this.make);
-    if (this.transmission) p.set("transmission", this.transmission);
-    if (this.fuel) p.set("fuel", this.fuel);
-    if (this.body_type) p.set("body_type", this.body_type);
-    if (this.sort) p.set("sort", this.sort);
-    if (this.lat) p.set("lat", this.lat);
-    if (this.lng) p.set("lng", this.lng);
-    if (this.max_dist_km) p.set("max_dist_km", this.max_dist_km);
-    return p.toString();
-  },
-
-  apply() {
-    htmx.ajax("GET", "/?" + this.qs(), {target: "#results", swap: "innerHTML", indicator: "#loading"});
-  },
-
-  resetFilters() {
-    this.preset = "";
-    this.q = "";
-    this.min_longevity = "";
-    this.max_price = "";
-    this.max_mileage = "";
-    this.make = "";
-    this.transmission = "";
-    this.fuel = "";
-    this.body_type = "";
-    this.sort = "deal";
-    this.lat = "";
-    this.lng = "";
-    this.max_dist_km = "";
-    this.apply();
-  }
-}'>
+<!-- Unified Feed Container: state transitions live in assets/app.js. -->
+<div x-data='timelessState(<?= json_encode([
+  'preset' => $f['preset'] ?? '',
+  'q' => $f['q'] ?? $f['search'] ?? '',
+  'min_longevity' => $f['min_longevity'] ?? '',
+  'max_price' => $f['max_price'] ?? '',
+  'max_mileage' => $f['max_mileage'] ?? '',
+  'make' => $f['make'] ?? '',
+  'transmission' => $f['transmission'] ?? '',
+  'fuel' => $f['fuel'] ?? '',
+  'body_type' => $f['body_type'] ?? '',
+  'sort' => $_GET['sort'] ?? 'deal',
+  'lat' => $f['lat'] ?? '',
+  'lng' => $f['lng'] ?? '',
+  'max_dist_km' => $f['max_dist_km'] ?? '',
+], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>)'>
 
   <!-- Architectural Criteria & Saved Picks Presets Bar -->
   <div class="presets-bar u-mb-4">
@@ -167,7 +109,7 @@ ob_start();
     <div class="feed-filters__row u-mb-3">
       <div style="flex:2.2;min-width:220px">
         <label>Search Make / Model / Engine Code</label>
-        <input type="text" placeholder="e.g. 2GR-FE, K24, Lexus, wagon, manual..." x-model="q" @input.debounce.300ms="apply()" style="width:100%">
+        <input type="search" data-feed-search placeholder="e.g. 2GR-FE, K24, Lexus, wagon, manual..." x-model="q" @input.debounce.300ms="apply()" style="width:100%" aria-label="Search make, model, or engine code">
       </div>
 
       <div style="flex:1;min-width:120px">
@@ -247,17 +189,7 @@ ob_start();
       <!-- Distance Geolocation button -->
       <div>
         <label>Proximity</label>
-        <button type="button" class="geo-btn" @click="
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(pos => {
-              lat = pos.coords.latitude;
-              lng = pos.coords.longitude;
-              max_dist_km = max_dist_km || 35;
-              sort = 'distance';
-              apply();
-            });
-          }
-        " x-text="lat && lng ? '📍 Located' : '📍 Near Me'">
+        <button type="button" class="geo-btn" @click="locate()" x-text="lat && lng ? '📍 Located' : '📍 Near Me'">
         </button>
       </div>
 
@@ -269,9 +201,9 @@ ob_start();
 
         <!-- 3-Mode View Switcher (Gallery, List, Reader Matrix) -->
         <div class="view-toggle">
-          <button type="button" :class="view==='gallery' ? 'view-toggle__btn view-toggle__btn--active' : 'view-toggle__btn'" @click="setView('gallery')" title="Visual Gallery Cards">🔲 Cards</button>
-          <button type="button" :class="view==='list' ? 'view-toggle__btn view-toggle__btn--active' : 'view-toggle__btn'" @click="setView('list')" title="Compact Rows">📋 Rows</button>
-          <button type="button" :class="view==='reader' ? 'view-toggle__btn view-toggle__btn--active' : 'view-toggle__btn'" @click="setView('reader')" title="Reader's Mode Matrix">📖 Reader</button>
+          <button type="button" data-view="gallery" :class="view==='gallery' ? 'view-toggle__btn view-toggle__btn--active' : 'view-toggle__btn'" @click="setView('gallery')" title="Visual Gallery Cards (G)">🔲 Cards</button>
+          <button type="button" data-view="list" :class="view==='list' ? 'view-toggle__btn view-toggle__btn--active' : 'view-toggle__btn'" @click="setView('list')" title="Compact Rows (L)">📋 Rows</button>
+          <button type="button" data-view="reader" :class="view==='reader' ? 'view-toggle__btn view-toggle__btn--active' : 'view-toggle__btn'" @click="setView('reader')" title="Reader's Mode Matrix (R)">📖 Reader</button>
         </div>
       </div>
     </div>

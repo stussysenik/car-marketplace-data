@@ -6,7 +6,7 @@
 </div>
 
 <div id="analytics-data"
-     x-data='{ data: <?= htmlspecialchars(json_encode($data), ENT_QUOTES, "UTF-8") ?> }'
+     x-data='timelessState({ data: <?= htmlspecialchars(json_encode($data), ENT_QUOTES, "UTF-8") ?> })'
      class="u-mt-5">
 
   <!-- Overview stats -->
@@ -102,17 +102,6 @@
     </div>
   </div>
 </div>
-
-<script>
-function timeAgo(iso) {
-  if (!iso) return '—';
-  var diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (diff < 1) return 'just now';
-  if (diff < 60) return diff + 'm ago';
-  if (diff < 1440) return Math.floor(diff/60) + 'h ago';
-  return Math.floor(diff/1440) + 'd ago';
-}
-</script>
 
 <?php
 $content = ob_get_clean();

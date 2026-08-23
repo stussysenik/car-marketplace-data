@@ -1,8 +1,8 @@
 # Timeless — know the car you buy
 
-Buy the car, not the repair bill. Every car ranked by what it actually costs to
-keep alive to **200,000 km** — common failures, researched repair costs,
-longevity, and real-time Prague market prices. API-first, Scandinavian design.
+Know the cost before you commit. Every car is ranked by what it may cost to keep
+alive to **200,000 km** — common failures, researched repair costs, longevity,
+and price context. Browse free; the one-time Buyer Decision Report is 299 Kč.
 
 ## Run it
 
@@ -85,3 +85,11 @@ Tachyons (tokens, CDN) · vanilla JS · SQLite · Python scrapers · Docker Comp
 - Scraped data is as fresh as the last scrape (every 6h for cars, daily for parts).
 - Repair costs are researched estimates; longevity is model-derived, not per-VIN.
 - See `openspec/` for full capability specs and `CONTEXT.md` for domain language.
+
+#### New notes
+
+It'd be interesting if you could see:
+```
+<span class="tag tag--timeless></span>
+```
+If particularly you could like search css by its decorator or like definition

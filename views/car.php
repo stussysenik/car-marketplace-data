@@ -8,23 +8,11 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
 ?>
 
 <!-- Continuous Browsing Top Navigation Bar (with keyboard shortcuts) -->
-<div class="u-flex u-flex-between u-flex-wrap u-gap-2 u-mb-4" style="align-items:center" x-data="{
-  saved_picks: JSON.parse(localStorage.getItem('timeless_saved_picks') || '[]'),
-  isSaved(id) { return this.saved_picks.includes(id); },
-  toggleSave(id) {
-    if (this.isSaved(id)) {
-      this.saved_picks = this.saved_picks.filter(x => x !== id);
-    } else {
-      this.saved_picks.push(id);
-    }
-    localStorage.setItem('timeless_saved_picks', JSON.stringify(this.saved_picks));
-  }
-}"
-@keydown.window.left="window.location='<?= $prevUrl ?>'"
-@keydown.window.right="window.location='<?= $nextUrl ?>'">
+<div class="u-flex u-flex-between u-flex-wrap u-gap-2 u-mb-4" style="align-items:center" x-data="timelessState({})"
+>
 
   <!-- Left: Prev Car Arrow -->
-  <a href="<?= $prevUrl ?>" class="btn-browse-nav" title="Previous vehicle (Press Left Arrow key)">
+  <a href="<?= $prevUrl ?>" data-prev-car class="btn-browse-nav" title="Previous vehicle (Press Left Arrow key or K)">
     <span class="btn-browse-nav__arrow">‹</span>
     <span class="btn-browse-nav__label">#<?= sprintf('%02d', ($carRank > 1 ? $carRank - 1 : $totalCars)) ?> <?= htmlspecialchars($prevCar['make'] . ' ' . $prevCar['model']) ?></span>
   </a>
@@ -38,11 +26,11 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
 
   <!-- Right: Next Car Arrow & Save Pick -->
   <div class="u-flex u-flex-center u-gap-2">
-    <button type="button" class="btn-star-pick" :class="isSaved('<?= htmlspecialchars($car['id']) ?>') ? 'btn-star-pick--active' : ''" @click="toggleSave('<?= htmlspecialchars($car['id']) ?>')" title="Save pick">
+    <button type="button" data-save-car class="btn-star-pick" :class="isSaved('<?= htmlspecialchars($car['id']) ?>') ? 'btn-star-pick--active' : ''" @click="toggleSave('<?= htmlspecialchars($car['id']) ?>')" title="Save pick (S)">
       <span x-text="isSaved('<?= htmlspecialchars($car['id']) ?>') ? '★ Saved' : '☆ Save'"></span>
     </button>
 
-    <a href="<?= $nextUrl ?>" class="btn-browse-nav btn-browse-nav--next" title="Next vehicle (Press Right Arrow key)">
+    <a href="<?= $nextUrl ?>" data-next-car class="btn-browse-nav btn-browse-nav--next" title="Next vehicle (Press Right Arrow key or J)">
       <span class="btn-browse-nav__label">#<?= sprintf('%02d', ($carRank < $totalCars ? $carRank + 1 : 1)) ?> <?= htmlspecialchars($nextCar['make'] . ' ' . $nextCar['model']) ?></span>
       <span class="btn-browse-nav__arrow">›</span>
     </a>
@@ -51,15 +39,25 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
 
 <!-- Header -->
 <div class="detail-header surface surface--overflow-hidden u-mb-5">
-  <?php if ($car['image_url']): ?>
-  <div class="detail-hero">
-    <img src="<?= htmlspecialchars($car['image_url']) ?>" alt="<?= htmlspecialchars($car['make'] . ' ' . $car['model']) ?>" loading="lazy">
-    <?php if ($car['exterior_color']): ?>
-      <span class="detail-hero__color"><?= htmlspecialchars($car['exterior_color']) ?></span>
-    <?php endif; ?>
-    <span class="detail-hero__rank-badge">#<?= sprintf('%02d', $carRank) ?></span>
+  <div class="detail-media" x-data='timelessGallery(<?= json_encode($car['media'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>)'>
+    <div class="detail-hero" role="region" aria-label="Vehicle images">
+      <template x-if="current()">
+        <img :src="current().media_url" alt="<?= htmlspecialchars($car['make'] . ' ' . $car['model']) ?> vehicle image" loading="eager">
+      </template>
+      <template x-if="!current()">
+        <div class="detail-hero__placeholder" aria-label="No vehicle image available"><?= htmlspecialchars(mb_substr($car['make'], 0, 1) . mb_substr($car['model'], 0, 1)) ?></div>
+      </template>
+      <span class="detail-hero__provenance" x-text="current()?.provenance === 'advert' ? 'ADVERT' : (current() ? 'REFERENCE' : 'NO IMAGE')"></span>
+      <span class="detail-hero__rank-badge">#<?= sprintf('%02d', $carRank) ?></span>
+      <button type="button" data-gallery-prev class="detail-media__nav detail-media__nav--prev" @click="move(-1)" :disabled="media.length < 2" aria-label="Previous image">‹</button>
+      <button type="button" data-gallery-next class="detail-media__nav detail-media__nav--next" @click="move(1)" :disabled="media.length < 2" aria-label="Next image">›</button>
+    </div>
+    <div class="detail-media__rail" x-show="media.length > 1" aria-label="Choose vehicle image">
+      <template x-for="(item, itemIndex) in media" :key="item.media_url + itemIndex">
+        <button type="button" class="detail-media__thumb" :class="index === itemIndex ? 'detail-media__thumb--active' : ''" @click="select(itemIndex)" :aria-label="'Show image ' + (itemIndex + 1)" :aria-current="index === itemIndex ? 'true' : 'false'"><img :src="item.media_url" alt="" loading="lazy"></button>
+      </template>
+    </div>
   </div>
-  <?php endif; ?>
   
   <div class="detail-header__inner">
     <div class="u-flex u-flex-between u-flex-wrap" style="gap:var(--space-4)">
@@ -139,7 +137,7 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
 </div>
 
 <!-- Paywall & Deal Closer Action Panel -->
-<div class="deal-action-panel surface u-mb-5" x-data="{ email: '', plan: 'single', loading: false }">
+<div class="deal-action-panel surface u-mb-5" x-data="timelessState({ email: '', loading: false })">
   <div class="deal-action-panel__header u-flex u-flex-between u-flex-wrap u-gap-3" style="align-items:center">
     <div>
       <div class="u-flex u-gap-2 u-mb-1" style="align-items:center">
@@ -156,39 +154,28 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
   </div>
 
   <div class="deal-action-panel__grid u-mt-4">
-    <!-- Left: Report purchase form & Paywall Tiers -->
+    <!-- Left: Report purchase form -->
     <div class="deal-action-card">
-      <div class="paywall-pricing-tabs u-flex u-gap-2 u-mb-3">
-        <button type="button" class="paywall-plan-btn" :class="plan === 'single' ? 'paywall-plan-btn--active' : ''" @click="plan = 'single'">
-          <div class="u-text-bold">Single Dossier</div>
-          <div class="u-text-mono" style="font-size:16px;color:var(--accent)">299 Kč</div>
-          <div class="text-xs text-tertiary">Lifetime immutable link</div>
-        </button>
-
-        <button type="button" class="paywall-plan-btn" :class="plan === 'vip' ? 'paywall-plan-btn--active' : ''" @click="plan = 'vip'">
-          <div class="u-text-bold">Deal Sniper VIP Pass</div>
-          <div class="u-text-mono" style="font-size:16px;color:var(--accent)">799 Kč / mo</div>
-          <div class="text-xs text-tertiary">All 208 vehicles + WhatsApp</div>
-        </button>
+      <div class="u-flex u-flex-between u-flex-wrap u-gap-2 u-mb-3" style="align-items:baseline">
+        <strong>One-time purchase</strong>
+        <span class="u-text-mono" style="font-size:var(--font-size-xl);color:var(--accent)">299 Kč</span>
       </div>
-
       <p class="text-sm text-secondary u-mb-3">
-        Enter your email to unlock the frozen 200k maintenance forecast, Autodoc OE part numbers, and negotiation script for this vehicle.
+        Get the frozen 200k maintenance forecast, price context, inspection checklist, and negotiation leverage for this exact listing.
       </p>
       <form action="/checkout" method="POST" @submit="loading = true">
         <input type="hidden" name="car_id" value="<?= htmlspecialchars($car['id']) ?>">
-        <input type="hidden" name="plan" :value="plan">
         <div class="u-flex u-gap-2">
           <input type="email" name="email" required placeholder="buyer@example.com" x-model="email" style="flex:1;padding:var(--space-2) var(--space-3);border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:var(--font-size-sm)">
           <button type="submit" class="btn-apply" :disabled="loading" style="cursor:pointer;white-space:nowrap;padding:var(--space-2) var(--space-4)">
-            <span x-show="!loading">Unlock (<span x-text="plan === 'single' ? '299 Kč' : '799 Kč'"></span>) →</span>
+            <span x-show="!loading">Get the report →</span>
             <span x-show="loading">Preparing…</span>
           </button>
         </div>
       </form>
       <div class="text-xs text-tertiary u-mt-2 u-flex u-flex-between">
-        <span>🔒 Zero-friction test sandbox & Stripe live</span>
-        <span>📄 Print-optimized PDF receipt included</span>
+        <span>🔒 Hosted checkout · receipt by email</span>
+        <span>📄 Print / save as PDF</span>
     </div>
 
     <!-- Right: Buyer negotiation leverage summary -->
@@ -253,7 +240,7 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
 <?php endif; ?>
 
 <!-- Repair items (grouped by category) -->
-<div class="u-mb-5" x-data="{ expanded: null, tab: '<?= htmlspecialchars(array_key_first($failure_groups)) ?>' }">
+<div class="u-mb-5" x-data="timelessState({ expanded: null, tab: '<?= htmlspecialchars(array_key_first($failure_groups)) ?>' })">
   <h2>Common Component Cycles & Failure Triggers</h2>
   <p class="text-sm text-secondary u-mb-3">Researched Prague replacement intervals and part pricing.</p>
 
@@ -262,7 +249,7 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
     <button type="button"
             class="parts-tabs__btn <?= $cat === array_key_first($failure_groups) ? 'parts-tabs__btn--active' : '' ?>"
             :class="tab === '<?= htmlspecialchars($cat) ?>' ? 'parts-tabs__btn--active' : ''"
-            @click="tab = '<?= htmlspecialchars($cat) ?>'; expanded = null">
+            @click="setField('tab', '<?= htmlspecialchars($cat) ?>'); setField('expanded', null)">
       <?= htmlspecialchars($cat) ?>
       <span class="parts-tabs__count"><?= count($items) ?></span>
     </button>
@@ -271,6 +258,7 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
 
   <?php foreach ($failure_groups as $cat => $items): ?>
   <div x-show="tab === '<?= htmlspecialchars($cat) ?>'" class="surface surface--overflow-hidden">
+    <div class="repair-table-wrap">
     <table class="repair-table">
       <thead>
         <tr>
@@ -298,7 +286,7 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
             $citationPills = '<span class="text-tertiary text-xs">Internal DB</span>';
         }
         ?>
-        <tr @click="expanded = (expanded === <?= $i ?> ? null : <?= $i ?>)" style="cursor:pointer">
+        <tr @click="toggleRepair(<?= $i ?>)" style="cursor:pointer">
           <td><strong><?= htmlspecialchars($fl['part']) ?></strong></td>
           <td class="repair-table td--right u-text-mono"><?= number_format($fl['trigger_km']) ?> km</td>
           <td class="repair-table td--right u-text-mono"><?= number_format($fl['cost_czk']) ?> Kč</td>
@@ -361,15 +349,16 @@ $nextUrl = site_url('/car.php?id=' . urlencode($nextCar['id']));
         <?php endforeach; ?>
       </tbody>
     </table>
+    </div>
   </div>
   <?php endforeach; ?>
 </div>
 
 <!-- Cost projection -->
-<div id="projection-container" class="u-mb-5" x-data="{ open: true }">
+<div id="projection-container" class="u-mb-5" x-data="timelessState({ open: true })">
   <div class="u-flex u-flex-between u-mb-3">
     <h2>Year-by-Year Cost Projection to 200,000 km</h2>
-    <button @click="open = !open" type="button" class="btn-toggle">
+    <button @click="toggleField('open')" type="button" class="btn-toggle">
       <span x-text="open ? 'hide' : 'show'"></span>
     </button>
   </div>

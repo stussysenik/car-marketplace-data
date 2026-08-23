@@ -1,0 +1,14 @@
+{
+  "name": "timeless-visual",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cypress visual iteration for Timeless car marketplace",
+  "scripts": {
+    "cy:open": "cypress open",
+    "cy:run": "cypress run",
+    "visual": "cypress run --spec cypress/e2e/visual_matrix.cy.js"
+  },
+  "devDependencies": {
+    "cypress": "^13.13.0"
+  }
+}

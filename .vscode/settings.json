@@ -1,0 +1,15 @@
+{
+  "css.validate": true,
+  "scss.validate": false,
+  "emmet.includeLanguages": {
+    "php": "html"
+  },
+  "cssPeek.peekFromLanguages": [
+    "php",
+    "html"
+  ],
+  "files.associations": {
+    "*.php": "php"
+  },
+  "editor.linkedEditing": true
+}
