@@ -318,6 +318,49 @@ function get_deal_rating(array $car): array
 }
 
 /**
+ * Fuzzy text match for search. Fast substring path, then per-token
+ * subsequence match so "lcrs" → "land cruiser", "2grfe" → "2gr-fe".
+ * Tolerates typos via bounded Levenshtein on short tokens.
+ */
+function fuzzy_match(string $query, string $haystack): bool
+{
+    if (str_contains($haystack, $query)) return true;
+
+    $tokens = preg_split('/[\s\-_\/]+/', $haystack, -1, PREG_SPLIT_NO_EMPTY);
+    $queries = preg_split('/[\s\-_\/]+/', $query, -1, PREG_SPLIT_NO_EMPTY);
+
+    foreach ($queries as $q) {
+        if ($q === '') continue;
+        $qLen = strlen($q);
+        $found = false;
+        foreach ($tokens as $t) {
+            // subsequence match (chars in order)
+            if (is_subsequence($q, $t)) { $found = true; break; }
+            // bounded typo tolerance on same-length-ish tokens
+            $tLen = strlen($t);
+            if ($tLen >= 3 && $qLen >= 3 && abs($tLen - $qLen) <= 2) {
+                if (levenshtein($q, $t) <= max(1, (int) floor($tLen / 4))) { $found = true; break; }
+            }
+        }
+        if (!$found) return false;
+    }
+    return true;
+}
+
+/** True when every char of $needle appears in order within $hay. */
+function is_subsequence(string $needle, string $hay): bool
+{
+    $hi = 0;
+    for ($ni = 0; $ni < strlen($needle); $ni++) {
+        $ch = $needle[$ni];
+        $pos = strpos($hay, $ch, $hi);
+        if ($pos === false) return false;
+        $hi = $pos + 1;
+    }
+    return true;
+}
+
+/**
  * Filter cars. Supports search, presets, saved shortlists, and atomic mechanical criteria.
  */
 function filter_cars(array $cars, array $f): array
@@ -389,10 +432,10 @@ function filter_cars(array $cars, array $f): array
             if (($c['mileage_km'] ?? 0) > 110000) return false;
         }
 
-        // Search keyword
+        // Search keyword — fuzzy: exact substring first, then token/subsequence.
         if ($query !== '') {
             $haystack = strtolower($c['make'] . ' ' . $c['model'] . ' ' . ($c['trim'] ?? '') . ' ' . ($c['timeless_note'] ?? '') . ' ' . ($c['body_type'] ?? '') . ' ' . $atomic['engine'] . ' ' . ($c['location_name'] ?? ''));
-            if (!str_contains($haystack, $query)) return false;
+            if (!fuzzy_match($query, $haystack)) return false;
         }
 
         if ($makes && !in_array($c['make'], $makes)) return false;
@@ -520,6 +563,65 @@ function car_facets(array $cars): array
         'min_longevity' => min(array_map(fn($c) => $c['longevity_score'], $cars)),
         'max_longevity' => max(array_map(fn($c) => $c['longevity_score'], $cars)),
     ];
+}
+
+/**
+ * Build the search "emitter" hint list from real data.
+ * Each hint is a billboard slot the user can own with one click.
+ * Grouped for progressive disclosure: a grandma taps a make; a PhD chains
+ * model + engine + body rules. Every entry is a monetized ?q= emit.
+ *
+ * @return array{label:string,value:string,meta:string,group:string}[]
+ */
+function search_hints(array $cars): array
+{
+    $hints = [];
+    $seen = [];
+
+    // ── Makes (the top-level billboards) ──
+    $makes = array_values(array_unique(array_map(fn($c) => $c['make'], $cars)));
+    sort($makes);
+    foreach ($makes as $make) {
+        $count = count(array_filter($cars, fn($c) => $c['make'] === $make));
+        $key = 'make:' . $make;
+        if (isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $hints[] = ['label' => $make, 'value' => $make, 'meta' => $count . ' cars', 'group' => 'Make'];
+    }
+
+    // ── Models (own a nameplate) ──
+    foreach ($cars as $c) {
+        $label = $c['make'] . ' ' . $c['model'];
+        $key = 'model:' . $label;
+        if (isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $hints[] = ['label' => $label, 'value' => $label, 'meta' => $c['make'], 'group' => 'Model'];
+    }
+
+    // ── Body styles (the quick-filter billboards) ──
+    $bodies = array_values(array_unique(array_filter(array_map(fn($c) => $c['body_type'] ?? null, $cars))));
+    foreach ($bodies as $bt) {
+        $key = 'body:' . $bt;
+        if (isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $hints[] = ['label' => ucfirst($bt), 'value' => $bt, 'meta' => 'body', 'group' => 'Body'];
+    }
+
+    // ── Rule shortcuts (PhD-level one-tap queries) ──
+    $rules = [
+        ['label' => 'Timing Chain · zero belt upkeep', 'value' => 'chain', 'meta' => 'rule', 'group' => 'Rule'],
+        ['label' => 'Naturally Aspirated · no turbo', 'value' => 'naturally aspirated', 'meta' => 'rule', 'group' => 'Rule'],
+        ['label' => 'Bulletproof · longevity 88+', 'value' => 'longevity 88', 'meta' => 'rule', 'group' => 'Rule'],
+        ['label' => 'Deal Snipes · under market', 'value' => 'deal snipe', 'meta' => 'rule', 'group' => 'Rule'],
+        ['label' => 'Sub-10k Kč/yr upkeep', 'value' => 'repair 10000', 'meta' => 'rule', 'group' => 'Rule'],
+        ['label' => 'Low Mileage · under 110k km', 'value' => 'mileage 110000', 'meta' => 'rule', 'group' => 'Rule'],
+        ['label' => 'Manual gearbox', 'value' => 'manual', 'meta' => 'rule', 'group' => 'Rule'],
+    ];
+    foreach ($rules as $r) {
+        $hints[] = $r;
+    }
+
+    return $hints;
 }
 
 /**
@@ -888,7 +990,7 @@ function hero_car(array $c): string
     </a>';
 }
 
-function render_feed_results(array $cars, bool $show_hero = false): string
+function render_feed_results(array $cars, bool $show_hero = false, string $view = 'list'): string
 {
     if (empty($cars)) {
         return '<div class="surface empty-state"><div class="empty-state__icon">🔍</div><p>No cars match the current criteria.</p><p class="text-xs text-tertiary u-mt-2">Try adjusting your filters or resetting the criteria preset.</p></div>';
@@ -901,29 +1003,31 @@ function render_feed_results(array $cars, bool $show_hero = false): string
 
     $hero = '';
     $grid_cars = $cars;
-    if ($show_hero && count($cars) > 1) {
-        $hero = '<div class="gallery-hero-wrap" x-show="view===\'gallery\'">' . hero_car($cars[0]) . '</div>';
+    if ($show_hero && count($cars) > 1 && $view === 'gallery') {
+        $hero = '<div class="gallery-hero-wrap">' . hero_car($cars[0]) . '</div>';
         $grid_cars = array_slice($cars, 1);
     }
 
-    // Single Unified Feed - List View
-    $listHtml = '<div x-show="view===\'list\'" class="feed-list">';
+    if ($view === 'reader') {
+        return $carousel . render_reader_table($cars);
+    }
+
+    if ($view === 'gallery') {
+        $gridHtml = '<div class="feed-grid">';
+        foreach ($grid_cars as $i => $c) {
+            $gridHtml .= feed_card($c, $i + ($show_hero && count($cars) > 1 ? 2 : 1));
+        }
+        $gridHtml .= '</div>';
+        return $carousel . $hero . $gridHtml;
+    }
+
+    // Default: list view
+    $listHtml = '<div class="feed-list">';
     foreach ($grid_cars as $i => $c) {
         $listHtml .= feed_row($c, $i + ($show_hero && count($cars) > 1 ? 2 : 1));
     }
     $listHtml .= '</div>';
-
-    // Single Unified Feed - Gallery Cards
-    $gridHtml = '<div x-show="view===\'gallery\'" class="feed-grid">';
-    foreach ($grid_cars as $i => $c) {
-        $gridHtml .= feed_card($c, $i + ($show_hero && count($cars) > 1 ? 2 : 1));
-    }
-    $gridHtml .= '</div>';
-
-    // Single Unified Feed - Reader Mode Table
-    $readerHtml = '<div x-show="view===\'reader\'">' . render_reader_table($cars) . '</div>';
-
-    return $carousel . $hero . $listHtml . $gridHtml . $readerHtml;
+    return $carousel . $listHtml;
 }
 
 // ── Deal Carousel ────────────────────────────────────

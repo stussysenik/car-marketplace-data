@@ -63,5 +63,6 @@
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <script defer src="https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js"></script>
   <script src="/assets/app.js"></script>
+  <script type="module" src="/assets/zag.js"></script>
 </body>
 </html>

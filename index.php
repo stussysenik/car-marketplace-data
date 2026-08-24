@@ -466,7 +466,9 @@ function page_home(): void
         echo render_feed_results($cars, false);
         return;
     }
-    $facets = car_facets(load_cars());
+    $all_cars = load_cars();
+    $facets = car_facets($all_cars);
+    $search_hints = search_hints($all_cars);
     require __DIR__ . '/views/home.php';
 }
 
