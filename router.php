@@ -1,48 +1,38 @@
 <?php
 /**
- * Router for PHP built-in server.
- * Serves static assets directly; delegates everything else to index.php.
+ * Dev router: serve static files directly, fall back to front controller.
+ * `php -S 127.0.0.1:8123 router.php`
+ *
+ * Static assets (css/js/images) keep their real MIME types so ES modules load.
+ * Everything else routes through index.php → real query-param URLs.
  */
+$uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$path = realpath(__DIR__ . $uri);
 
-$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-$uri = urldecode($uri);
-
-// Serve static assets directly
-$assetDir = __DIR__ . '/assets';
-if (preg_match('#^/assets/#', $uri)) {
-    $file = __DIR__ . $uri;
-    if (file_exists($file) && is_file($file)) {
-        $ext = pathinfo($file, PATHINFO_EXTENSION);
-        $types = [
-            'css' => 'text/css',
-            'js'  => 'application/javascript',
-            'svg' => 'image/svg+xml',
-            'png' => 'image/png',
-            'jpg' => 'image/jpeg',
-            'webp'=> 'image/webp',
-            'woff'=> 'font/woff',
-            'woff2'=> 'font/woff2',
-        ];
-        $mime = $types[$ext] ?? 'application/octet-stream';
-        header('Content-Type: ' . $mime);
-        header('Cache-Control: public, max-age=86400');
-        readfile($file);
-        return true;
+// Serve existing static files (and real PHP pages like car.php) directly.
+if ($uri !== '/' && $path !== false && is_file($path)) {
+    $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+    $mime = [
+        'css'  => 'text/css',
+        'js'   => 'text/javascript',
+        'mjs'  => 'text/javascript',
+        'json' => 'application/json',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png'  => 'image/png',
+        'gif'  => 'image/gif',
+        'svg'  => 'image/svg+xml',
+        'webp' => 'image/webp',
+        'ico'  => 'image/x-icon',
+        'woff' => 'font/woff',
+        'woff2'=> 'font/woff2',
+    ];
+    if (isset($mime[$ext])) {
+        header('Content-Type: ' . $mime[$ext] . '; charset=UTF-8');
     }
-    http_response_code(404);
-    echo 'Asset not found';
-    return true;
+    readfile($path);
+    exit;
 }
 
-// Serve uploaded / data files if needed
-if (preg_match('#^/data/#', $uri)) {
-    $file = __DIR__ . $uri;
-    if (file_exists($file) && is_file($file)) {
-        header('Content-Type: application/octet-stream');
-        readfile($file);
-        return true;
-    }
-}
-
-// Everything else → front controller
+// Front controller for all virtual routes.
 require __DIR__ . '/index.php';

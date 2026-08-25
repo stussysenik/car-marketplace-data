@@ -27,8 +27,12 @@ require __DIR__ . '/src/CarService.php';
 require __DIR__ . '/src/ReportService.php';
 require __DIR__ . '/src/OpenspecService.php';
 
-// Seed from JSON on first boot
-seed_from_json();
+// Seed from JSON on first boot. The SSG render subprocess sets TIMLESS_SSG=1
+// and preloads the dataset via load_cars()'s fast-path, so it never needs the
+// DB — skipping this avoids ~624 queries of migration work per page.
+if (getenv('TIMLESS_SSG') !== '1') {
+    seed_from_json();
+}
 
 // --- Environment-aware config -----------------------------------------
 

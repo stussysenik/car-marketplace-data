@@ -24,28 +24,45 @@ describe('Timeless — launch visual matrix', () => {
 
   context('Home feed', () => {
     viewports.forEach(({ name, width, height }) => {
-      it(`home feed — list view (${name})`, () => {
+      it(`home feed — magazine view (${name})`, () => {
         cy.openAt(paths.home, width, height);
+        cy.get('.magazine-card').should('have.length.greaterThan', 0);
+        cy.get('.magazine__track').should('exist');
+        cy.screenshot(`home-magazine-${name}`, { capture: 'viewport' });
+      });
+
+      it(`home feed — list view (${name})`, () => {
+        cy.visit('/', { qs: { view: 'list' } });
+        cy.viewport(width, height);
+        cy.get('body', { timeout: 10000 }).should('exist');
+        cy.wait(400);
         cy.get('.feed-row, .feed-card').should('have.length.greaterThan', 0);
         cy.screenshot(`home-list-${name}`, { capture: 'viewport' });
       });
 
       it(`home feed — gallery view (${name})`, () => {
-        cy.openAt(paths.home, width, height);
-        cy.get('[data-view="gallery"]').click();
+        cy.visit('/', { qs: { view: 'gallery' } });
+        cy.viewport(width, height);
+        cy.get('body', { timeout: 10000 }).should('exist');
+        cy.wait(400);
         cy.get('.feed-grid').should('exist');
         cy.screenshot(`home-gallery-${name}`, { capture: 'viewport' });
       });
 
       it(`home feed — reader view (${name})`, () => {
-        cy.openAt(paths.home, width, height);
-        cy.get('[data-view="reader"]').click();
+        cy.visit('/', { qs: { view: 'reader' } });
+        cy.viewport(width, height);
+        cy.get('body', { timeout: 10000 }).should('exist');
+        cy.wait(400);
         cy.get('.db-table').should('exist');
         cy.screenshot(`home-reader-${name}`, { capture: 'viewport' });
       });
 
       it(`home feed — deal carousel (${name})`, () => {
-        cy.openAt(paths.home, width, height);
+        cy.visit('/', { qs: { view: 'list' } });
+        cy.viewport(width, height);
+        cy.get('body', { timeout: 10000 }).should('exist');
+        cy.wait(400);
         cy.get('.deal-carousel').should('exist');
         cy.screenshot(`home-deals-${name}`, { capture: 'viewport' });
       });

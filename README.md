@@ -15,7 +15,35 @@ manual `kill` hunting. Override with `PORT=9000 ./serve`.
 
 No build step. No framework. No dependencies. PHP + Alpine.js + htmx + Tachyons.
 
-- `/`              — live filterable feed (list + gallery)
+## Build a static site (SSG)
+
+Pre-render the magazine home and all 208 car pages to plain HTML in `dist/` —
+then deploy to any static host (Netlify, GitHub Pages, a CDN, a USB stick) with
+**no PHP at runtime**:
+
+```sh
+php build.php            # → dist/  (index.html + 208 /car/X/ pages + assets)
+php build.php --serve    # build, then preview at localhost:8900
+```
+
+The magazine deck works fully offline: it reads an embedded JSON payload and runs
+a vanilla CoverFlow controller (pure CSS 3D transforms), so no PHP, htmx, or
+Alpine is needed to browse. URLs are emitted clean and root-relative (`/car/X/`),
+so the output runs at any depth with no rewrite rules.
+
+Tune parallelism with `BUILD_JOBS` (defaults to CPU count, capped at 8):
+
+```sh
+BUILD_JOBS=16 php build.php
+```
+
+## Magazine mode
+
+The home feed now defaults to **magazine** — a 3D CoverFlow surface where every
+car is a full-bleed "spread" you flip through (arrows, wheel, touch, or click).
+Toggle the classic views with the pills in the header:
+
+- `/`              — live filterable feed (magazine · list · gallery · table)
 - `/car.php?id=`   — repair profile · projection · sourcing · similar cars
 - `/analytics`     — market trends · common repairs · best value
 - `/api/cars`      — JSON list (same filters as the UI)

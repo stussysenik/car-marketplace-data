@@ -316,10 +316,10 @@ mono, .mono, .num {
 
 .feed-row {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-4) 0;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--border);
   transition: background 120ms ease;
   text-decoration: none;
@@ -332,14 +332,17 @@ mono, .mono, .num {
 
 @media (max-width: 600px) {
   .feed-row {
-    grid-template-columns: 1fr;
-    gap: var(--space-2);
+    grid-template-columns: auto 1fr;
+    gap: var(--space-3);
     padding: var(--space-3) 0;
   }
   .feed-row__stats {
+    grid-column: 1 / -1;
     text-align: left;
     flex-direction: row;
+    align-items: center;
     gap: var(--space-3);
+    padding-left: calc(96px + var(--space-3));
   }
 }
 
@@ -361,7 +364,7 @@ mono, .mono, .num {
 
 .feed-row__meta {
   font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   color: var(--text-secondary);
 }
 
@@ -371,19 +374,21 @@ mono, .mono, .num {
   flex-wrap: wrap;
 }
 
+/* 10% — price point: a narrow, quiet column, right-aligned. */
 .feed-row__stats {
   text-align: right;
   font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 92px;
 }
 
 .feed-row__price {
   font-weight: 500;
   color: var(--text);
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-sm);
 }
 
 .feed-row__score {
@@ -419,13 +424,98 @@ mono, .mono, .num {
   font-size: var(--font-size-xs);
 }
 
+/* ─── Feed Pagination ──────────────────────────────── */
+
+.feed-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-5) 0;
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.feed-pagination--single {
+  justify-content: center;
+}
+
+.feed-pagination__pages {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.feed-pagination__page,
+.feed-pagination__nav {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 32px;
+  text-align: center;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.feed-pagination__page:hover,
+.feed-pagination__nav:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--hover-fill);
+}
+
+.feed-pagination__page--active {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.feed-pagination__nav {
+  padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
+}
+
+.feed-pagination__nav--disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.feed-pagination__gap {
+  color: var(--text-tertiary);
+  padding: 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.feed-pagination__count {
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  .feed-pagination__count {
+    width: 100%;
+    text-align: center;
+    margin-left: 0;
+    margin-top: var(--space-2);
+  }
+}
+
 .feed-card {
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
   text-decoration: none;
   color: inherit;
+  aspect-ratio: 4/5;
   transition: transform 160ms ease, border-color 160ms ease;
 }
 
@@ -434,9 +524,11 @@ mono, .mono, .num {
   border-color: var(--border-strong);
 }
 
+/* 60% — the visual. Dominant image, the reason you stop scrolling. */
 .feed-card__image {
+  flex: 6 1 0%;
+  min-height: 0;
   position: relative;
-  aspect-ratio: 4/3;
   background: var(--surface-2);
   display: flex;
   align-items: center;
@@ -448,6 +540,8 @@ mono, .mono, .num {
 }
 
 .feed-card__image img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -458,41 +552,56 @@ mono, .mono, .num {
   transform: scale(1.03);
 }
 
+/* 30% — the middle. Title, trim, the facts you scan to decide. */
 .feed-card__body {
+  flex: 3 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: var(--space-3);
-}
-
-@media (min-width: 768px) {
-  .feed-card__body {
-    padding: var(--space-4);
-  }
+  overflow: hidden;
 }
 
 .feed-card__title {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-base);
   font-weight: 500;
   color: var(--text);
   margin-bottom: var(--space-1);
+  line-height: 1.2;
 }
 
 .feed-card__meta {
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
-  margin-bottom: var(--space-3);
+}
+
+.feed-card__engine,
+.feed-card__tco-bar {
+  display: none;
+}
+
+/* 10% — the price point. A single thin accent line, nothing more. */
+.feed-card__footer {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3) var(--space-3);
 }
 
 .feed-card__price {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-sm);
   font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-mono);
 }
 
-.feed-card__footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+@media (min-width: 768px) {
+  .feed-card__title {
+    font-size: var(--font-size-lg);
+  }
 }
 
 /* Gallery card overlay stats — longevity + price float on the image */
@@ -1194,8 +1303,6 @@ mono, .mono, .num {
   .site-header {
     padding: var(--space-4) 0;
     margin-bottom: var(--space-5);
-    position: static;
-    backdrop-filter: none;
   }
 
   .site-nav {
@@ -1810,12 +1917,19 @@ select:focus-visible {
 /* ─── Feed Row Thumbnails ──────────────────────────── */
 
 .feed-row__thumb {
-  width: 56px;
-  height: 42px;
+  width: 120px;
+  height: 90px;
   border-radius: var(--radius);
   background: var(--surface-2);
   overflow: hidden;
   flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .feed-row__thumb {
+    width: 96px;
+    height: 72px;
+  }
 }
 
 .feed-row__thumb img {
@@ -3059,4 +3173,351 @@ kbd { display: inline-block; min-width: 1.5em; padding: 2px 5px; border: 1px sol
   .list-search [data-part="control"] { flex-basis: 100%; }
   .list-search__go { flex: 1; }
   .filter { flex: 1 1 40%; }
+}
+
+/* ═══════════════════════════════════════════════════════
+   Magazine — CoverFlow
+   A 3D flipping deck. Every car is a full-bleed spread you
+   push through with arrows, wheel, touch, or a click.
+   Pure CSS transforms + a little vanilla JS. No htmx here.
+   ═══════════════════════════════════════════════════════ */
+
+.magazine {
+  margin-top: var(--space-2);
+  user-select: none;
+}
+
+/* The 3D stage. Perspective lives here so children share one
+   vanishing point — the deck reads as one solid object. */
+.magazine__stage {
+  position: relative;
+  height: 460px;
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.magazine__track {
+  position: relative;
+  width: 320px;
+  height: 420px;
+  transform-style: preserve-3d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* One spread. Centered in the track, then pushed around in 3D
+   by --rx / --ry / --tz / --scale set from JS. */
+.magazine-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 420px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transform-style: preserve-3d;
+  transform:
+    rotateY(var(--ry, 0deg))
+    translateZ(var(--tz, 0px))
+    translateX(var(--tx, 0px))
+    scale(var(--scale, 1));
+  transition:
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 400ms ease,
+    border-color 200ms ease,
+    box-shadow 400ms ease;
+  opacity: var(--opacity, 1);
+  cursor: pointer;
+  will-change: transform, opacity;
+  box-shadow: var(--card-shadow);
+  backface-visibility: hidden;
+}
+
+.magazine-card[data-active] {
+  border-color: var(--border-strong);
+  box-shadow:
+    0 30px 60px -20px rgb(0 0 0 / 35%),
+    0 0 0 1px var(--border-strong);
+  z-index: 10;
+}
+
+/* Full-bleed photograph — the reason you stop flipping. */
+.magazine-card__media {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.magazine-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.magazine-card[data-active] .magazine-card__media img {
+  transform: scale(1.04);
+}
+
+.magazine-card__media--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  background:
+    linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
+}
+
+/* Editorial overlay — rank, title, price float on the image. */
+.magazine-card__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: var(--space-4);
+  gap: var(--space-1);
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 72%) 0%, rgb(0 0 0 / 18%) 55%, transparent 100%);
+  color: #fff;
+  pointer-events: none;
+}
+
+.magazine-card__rank {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+}
+
+.magazine-card__title {
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.magazine-card__price {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  opacity: 0.9;
+}
+
+/* Side cards read as receding — dim them so the active spread pops. */
+.magazine-card:not([data-active]) .magazine-card__overlay {
+  opacity: 0.55;
+}
+
+/* Nav arrows */
+.magazine__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.4rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.magazine__nav:hover {
+  background: var(--hover-fill);
+  border-color: var(--border-strong);
+}
+
+.magazine__nav:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
+.magazine__nav--prev { left: var(--space-4); }
+.magazine__nav--next { right: var(--space-4); }
+
+.magazine__counter {
+  text-align: center;
+  margin-top: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  letter-spacing: 0.08em;
+}
+
+.magazine__counter span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ── Detail rail ──────────────────────────────────── */
+/* Mirrors the active spread's data-dense half beneath the stage. */
+.magazine__detail {
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-5);
+}
+
+.magazine-detail__inner {
+  display: grid;
+  grid-template-columns: auto 1fr 1.4fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.magazine-detail__left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.magazine-detail__score-caption {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.magazine-detail__mid { min-width: 0; }
+
+.magazine-detail__title {
+  font-size: var(--font-size-2xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  text-decoration: none;
+  line-height: 1.1;
+}
+
+.magazine-detail__title:hover { opacity: 0.7; }
+
+.magazine-detail__trim {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  margin-top: var(--space-1);
+}
+
+.magazine-detail__rating {
+  margin-top: var(--space-2);
+  min-height: 22px;
+}
+
+.magazine-detail__right {
+  min-width: 0;
+}
+
+.magazine-detail__stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-4);
+}
+
+.magazine-detail__row {
+  display: contents;
+}
+
+.magazine-detail__key {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.magazine-detail__val {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.magazine-detail__urgency {
+  margin-top: var(--space-3);
+  min-height: 22px;
+}
+
+.magazine-detail__actions {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* Re-use the existing .btn-apply button from the design system,
+   just ensure it shows up against the detail rail. */
+.magazine-detail__actions .btn-apply {
+  display: inline-flex;
+}
+
+/* ── Magazine responsive ─────────────────────────── */
+
+@media (max-width: 768px) {
+  .magazine__stage { height: 380px; }
+  .magazine__track,
+  .magazine-card { width: 240px; height: 340px; }
+
+  .magazine-card__title { font-size: var(--font-size-lg); }
+
+  .magazine-detail__inner {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .magazine-detail__left {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .magazine-detail__stats {
+    grid-template-columns: auto 1fr;
+  }
+
+  .magazine__nav { display: none; }
+}
+
+/* Reduced motion: kill the 3D flip, show a plain stack. */
+@media (prefers-reduced-motion: reduce) {
+  .magazine__stage {
+    perspective: none;
+    height: auto;
+    overflow: visible;
+  }
+  .magazine__track {
+    width: 100%;
+    height: auto;
+    transform-style: flat;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--space-4);
+  }
+  .magazine-card {
+    position: relative;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4/5;
+    transform: none !important;
+    transition: none;
+    opacity: 1 !important;
+  }
+  .magazine__nav,
+  .magazine__counter { display: none; }
+  .magazine__detail { display: none; }
 }

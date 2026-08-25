@@ -36,6 +36,18 @@ function haversine_km(float $lat1, float $lon1, float $lat2, float $lon2): float
 
 function load_cars(?string $path = null): array
 {
+    // SSG fast-path: the static builder preloads every car once, writes it to
+    // a temp file, and points at it via $TIMLESS_CARS_FILE. Each render child
+    // then deserializes (~15ms) instead of running ~1040 SQL queries (~1.3s).
+    // The live app never sets this, so behaviour there is unchanged.
+    global $TIMLESS_CARS_FILE;
+    if (!empty($TIMLESS_CARS_FILE) && is_file($TIMLESS_CARS_FILE)) {
+        $cached = json_decode(file_get_contents($TIMLESS_CARS_FILE), true);
+        if (is_array($cached)) {
+            return $cached;
+        }
+    }
+
     // Use SQLite database
     $db = seed_and_get_db();
     $rows = $db->query('SELECT * FROM cars')->fetchAll();
@@ -326,6 +338,12 @@ function fuzzy_match(string $query, string $haystack): bool
 {
     if (str_contains($haystack, $query)) return true;
 
+    // 1) Window-bounded subsequence over the full haystack handles cross-word
+    //    + hyphenated matches ("lcrs" → "land cruiser", "2grfe" → "2gr-fe")
+    //    without the loose subsequence matching common letters anywhere.
+    if (is_subsequence_bounded($query, $haystack)) return true;
+
+    // 2) Per-token subsequence + bounded typo tolerance.
     $tokens = preg_split('/[\s\-_\/]+/', $haystack, -1, PREG_SPLIT_NO_EMPTY);
     $queries = preg_split('/[\s\-_\/]+/', $query, -1, PREG_SPLIT_NO_EMPTY);
 
@@ -334,9 +352,7 @@ function fuzzy_match(string $query, string $haystack): bool
         $qLen = strlen($q);
         $found = false;
         foreach ($tokens as $t) {
-            // subsequence match (chars in order)
             if (is_subsequence($q, $t)) { $found = true; break; }
-            // bounded typo tolerance on same-length-ish tokens
             $tLen = strlen($t);
             if ($tLen >= 3 && $qLen >= 3 && abs($tLen - $qLen) <= 2) {
                 if (levenshtein($q, $t) <= max(1, (int) floor($tLen / 4))) { $found = true; break; }
@@ -355,6 +371,29 @@ function is_subsequence(string $needle, string $hay): bool
         $ch = $needle[$ni];
         $pos = strpos($hay, $ch, $hi);
         if ($pos === false) return false;
+        $hi = $pos + 1;
+    }
+    return true;
+}
+
+/**
+ * Bounded subsequence: chars must appear in order AND stay within a window
+ * of ~2 chars per query char. Keeps "lcrs" tight on "land cruiser" instead
+ * of scattering across a 90-char haystack.
+ */
+function is_subsequence_bounded(string $needle, string $hay): bool
+{
+    $nLen = strlen($needle);
+    if ($nLen === 0) return true;
+    $maxSpan = (int) max($nLen * 2.5, $nLen + 6);
+    $hi = 0;
+    $first = -1;
+    for ($ni = 0; $ni < $nLen; $ni++) {
+        $ch = $needle[$ni];
+        $pos = strpos($hay, $ch, $hi);
+        if ($pos === false) return false;
+        if ($first === -1) $first = $pos;
+        elseif (($pos - $first) > $maxSpan) return false;
         $hi = $pos + 1;
     }
     return true;
@@ -801,31 +840,20 @@ function feed_row(array $c, int $rank = 1): string
 
     return '
     <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '" class="feed-row surface--hover">
+      ' . $thumb . '
       <div class="feed-row__main">
-        <div class="u-flex u-flex-center u-gap-3">
-          ' . $thumb . '
+        <div class="u-flex u-flex-center u-flex-wrap u-gap-2" style="align-items:baseline">
+          <span class="feed-row__title">' . (int)$c['year'] . ' ' . htmlspecialchars($c['make'] . ' ' . $c['model']) . '</span>
           ' . $ring . '
-          <div>
-            <div class="u-flex u-flex-center u-flex-wrap u-gap-2">
-              <span class="feed-row__title">' . (int)$c['year'] . ' ' . htmlspecialchars($c['make'] . ' ' . $c['model']) . '</span>
-              ' . $dealTag . '
-              ' . $timingTag . '
-              ' . $simplicityTag . '
-            </div>
-            <div class="feed-row__meta u-mt-1">' . htmlspecialchars($c['trim'] ?? '') . ' · ' . number_format($c['mileage_km']) . ' km · ' . $c['transmission'] . ' · ' . $c['fuel'] . ' · <span class="text-tertiary">' . htmlspecialchars($atomic['engine']) . '</span></div>
-          </div>
+          ' . $dealTag . '
+          ' . $timingTag . '
         </div>
-        <div class="u-mt-2">' . inventory_badge($c) . ' ' . $urgency . $dist . '</div>
+        <div class="feed-row__meta u-mt-1">' . htmlspecialchars($c['trim'] ?? '') . ' · ' . number_format($c['mileage_km']) . ' km · ' . $c['transmission'] . ' · ' . $c['fuel'] . '</div>
+        <div class="u-mt-1 text-xs text-tertiary">' . $market . ' ' . $urgency . '</div>
       </div>
-      <div class="feed-row__market u-flex u-flex-center u-gap-3">
-        ' . $market . '
-        <span class="text-sm text-tertiary">' . ($c['market']['total_listings'] ?? 0) . ' listed</span>
-      </div>
-      <div class="feed-row__stats u-flex u-flex-center u-gap-3">
-        <div class="text-right">
-          <div class="feed-row__price">' . number_format($c['price_czk']) . ' Kč</div>
-          <div class="text-tertiary text-xs">' . number_format($c['avg_annual_repair_czk']) . ' Kč/yr repairs</div>
-        </div>
+      <div class="feed-row__stats">
+        <div class="feed-row__price">' . number_format($c['price_czk']) . ' Kč</div>
+        <div class="text-tertiary text-xs">' . number_format($c['avg_annual_repair_czk']) . ' Kč/yr</div>
         ' . $saveBtn . '
       </div>
     </a>';
@@ -881,11 +909,11 @@ function feed_card(array $c, int $rank = 1): string
     </a>';
 }
 
-function render_reader_table(array $cars): string
+function render_reader_table(array $cars, int $rank_base = 1): string
 {
     $rows = '';
     foreach ($cars as $i => $c) {
-        $rank = $i + 1;
+        $rank = $rank_base + $i;
         $atomic = get_atomic_properties($c);
         $tco = $c['price_czk'] + (project_to_target($c)['total_remaining_czk'] ?? 0);
         $due = null;
@@ -990,7 +1018,50 @@ function hero_car(array $c): string
     </a>';
 }
 
-function render_feed_results(array $cars, bool $show_hero = false, string $view = 'list'): string
+function feed_page_url(int $page): string
+{
+    $params = $_GET;
+    unset($params['partial']);
+    if ($page <= 1) {
+        unset($params['page']);
+    } else {
+        $params['page'] = $page;
+    }
+    return '?' . http_build_query($params);
+}
+
+function feed_pagination_bar(int $page, int $total_pages, int $total, int $per_page): string
+{
+    if ($total_pages <= 1) {
+        return '<div class="feed-pagination feed-pagination--single"><span class="u-text-mono text-xs text-tertiary">' . number_format($total) . ' listings</span></div>';
+    }
+
+    $start = (($page - 1) * $per_page) + 1;
+    $end = min($page * $per_page, $total);
+
+    $prev_disabled = $page <= 1 ? ' feed-pagination__nav--disabled' : '';
+    $next_disabled = $page >= $total_pages ? ' feed-pagination__nav--disabled' : '';
+
+    $numbers = '';
+    $window = 1;
+    for ($p = 1; $p <= $total_pages; $p++) {
+        if ($p === 1 || $p === $total_pages || abs($p - $page) <= $window) {
+            $active = $p === $page ? ' feed-pagination__page--active' : '';
+            $numbers .= '<a href="' . feed_page_url($p) . '" class="feed-pagination__page' . $active . '">' . $p . '</a>';
+        } elseif ($p === $page - $window - 1 || $p === $page + $window + 1) {
+            $numbers .= '<span class="feed-pagination__gap">…</span>';
+        }
+    }
+
+    return '<div class="feed-pagination">'
+        . '<a href="' . feed_page_url($page - 1) . '" class="feed-pagination__nav feed-pagination__nav--prev' . $prev_disabled . '" aria-label="Previous page">← prev</a>'
+        . '<div class="feed-pagination__pages">' . $numbers . '</div>'
+        . '<a href="' . feed_page_url($page + 1) . '" class="feed-pagination__nav feed-pagination__nav--next' . $next_disabled . '" aria-label="Next page">next →</a>'
+        . '<span class="u-text-mono text-xs text-tertiary feed-pagination__count">' . number_format($start) . '–' . number_format($end) . ' of ' . number_format($total) . '</span>'
+        . '</div>';
+}
+
+function render_feed_results(array $cars, bool $show_hero = false, string $view = 'list', int $per_page = 12): string
 {
     if (empty($cars)) {
         return '<div class="surface empty-state"><div class="empty-state__icon">🔍</div><p>No cars match the current criteria.</p><p class="text-xs text-tertiary u-mt-2">Try adjusting your filters or resetting the criteria preset.</p></div>';
@@ -998,36 +1069,221 @@ function render_feed_results(array $cars, bool $show_hero = false, string $view 
 
     $sort = $_GET['sort'] ?? 'deal';
 
-    // Deal carousel on top
+    // Deal carousel on top — quick-scan surface, always bounded.
     $carousel = render_deal_carousel($cars, $sort, 14);
 
+    $total = count($cars);
+    $total_pages = max(1, (int)ceil($total / $per_page));
+    $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+    if ($page > $total_pages) $page = $total_pages;
+    $offset = ($page - 1) * $per_page;
+
+    // Hero only on page 1 of gallery.
     $hero = '';
-    $grid_cars = $cars;
-    if ($show_hero && count($cars) > 1 && $view === 'gallery') {
+    $page_cars = array_slice($cars, $offset, $per_page);
+    $grid_cars = $page_cars;
+    if ($show_hero && $page === 1 && count($cars) > 1 && $view === 'gallery') {
         $hero = '<div class="gallery-hero-wrap">' . hero_car($cars[0]) . '</div>';
-        $grid_cars = array_slice($cars, 1);
+        $grid_cars = array_values(array_filter($page_cars, fn($c) => $c['id'] !== $cars[0]['id']));
     }
 
+    $rank_base = $offset + ($show_hero && $page === 1 && count($cars) > 1 ? 2 : 1);
+
     if ($view === 'reader') {
-        return $carousel . render_reader_table($cars);
+        return $carousel . render_reader_table($page_cars, $rank_base) . feed_pagination_bar($page, $total_pages, $total, $per_page);
     }
 
     if ($view === 'gallery') {
         $gridHtml = '<div class="feed-grid">';
         foreach ($grid_cars as $i => $c) {
-            $gridHtml .= feed_card($c, $i + ($show_hero && count($cars) > 1 ? 2 : 1));
+            $gridHtml .= feed_card($c, $rank_base + $i);
         }
         $gridHtml .= '</div>';
-        return $carousel . $hero . $gridHtml;
+        return $carousel . $hero . $gridHtml . feed_pagination_bar($page, $total_pages, $total, $per_page);
+    }
+
+    if ($view === 'magazine') {
+        return render_magazine($cars);
     }
 
     // Default: list view
     $listHtml = '<div class="feed-list">';
     foreach ($grid_cars as $i => $c) {
-        $listHtml .= feed_row($c, $i + ($show_hero && count($cars) > 1 ? 2 : 1));
+        $listHtml .= feed_row($c, $rank_base + $i);
     }
     $listHtml .= '</div>';
-    return $carousel . $listHtml;
+    return $carousel . $listHtml . feed_pagination_bar($page, $total_pages, $total, $per_page);
+}
+
+// ── Magazine (CoverFlow) ─────────────────────────────
+
+/**
+ * Magazine deck: a full-bleed, 3D CoverFlow surface. Every car is a
+ * "spread" you flip through — image-forward, editorial, tactile.
+ * No pagination, no deal carousel: the deck IS the browse surface.
+ * The active card's detail is mirrored in the rail beneath the stage.
+ */
+function render_magazine(array $cars): string
+{
+    if (empty($cars)) {
+        return '<div class="surface empty-state"><div class="empty-state__icon">🔍</div><p>No cars match the current criteria.</p><p class="text-xs text-tertiary u-mt-2">Try adjusting your filters or resetting the criteria preset.</p></div>';
+    }
+
+    $track = '';
+    foreach ($cars as $i => $c) {
+        $track .= magazine_card($c, $i);
+    }
+
+    $count = count($cars);
+    $first = $cars[0];
+    $detail = magazine_active_detail($first, $count);
+
+    // Compact dataset for the JS controller: lets the detail rail follow
+    // the active card without a round-trip. Embedded once, not per-card.
+    $data = array_map('magazine_car_data', $cars);
+
+    return '
+    <div class="magazine" data-magazine>
+      <script type="application/json" data-magazine-data>' . str_replace('</', '<\/', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) . '</script>
+      <div class="magazine__stage">
+        <button type="button" class="magazine__nav magazine__nav--prev" data-magazine-prev aria-label="Previous car">‹</button>
+        <div class="magazine__track" data-magazine-track>
+          ' . $track . '
+        </div>
+        <button type="button" class="magazine__nav magazine__nav--next" data-magazine-next aria-label="Next car">›</button>
+      </div>
+      <div class="magazine__counter"><span data-magazine-count>1</span> / ' . $count . '</div>
+      <div class="magazine__detail" data-magazine-detail>' . $detail . '</div>
+    </div>';
+}
+
+/**
+ * Compact, JSON-safe projection of a car for the magazine controller.
+ * Only the fields the detail rail + card overlay need — keeps the payload
+ * small even with a few hundred cars.
+ */
+function magazine_car_data(array $c): array
+{
+    $atomic = get_atomic_properties($c);
+    $rating = get_deal_rating($c);
+    $tco = $c['price_czk'] + (project_to_target($c)['total_remaining_czk'] ?? 0);
+    return [
+        'id' => $c['id'],
+        'title' => (int)$c['year'] . ' ' . ($c['make'] . ' ' . $c['model']),
+        'trim' => $c['trim'] ?? '',
+        'price_czk' => $c['price_czk'],
+        'mileage_km' => $c['mileage_km'],
+        'longevity_score' => $c['longevity_score'],
+        'avg_annual_repair_czk' => $c['avg_annual_repair_czk'],
+        'tco' => $tco,
+        'market_pct' => $c['market']['price_vs_market_pct'] ?? 0,
+        'engine' => $atomic['engine'],
+        'timing' => $atomic['timing'],
+        'transmission' => $c['transmission'],
+        'fuel' => $c['fuel'],
+        'rating_label' => $rating['label'],
+        'rating_class' => $rating['badge_class'],
+        'rating_type' => $rating['type'],
+        'urgency' => magazine_urgency_text($c),
+        'url' => site_url('/car.php?id=' . urlencode($c['id'])),
+    ];
+}
+
+/**
+ * Plain-text next-failure line for the dataset (no HTML, JS decides markup).
+ */
+function magazine_urgency_text(array $car): string
+{
+    $current = $car['mileage_km'];
+    foreach ($car['common_failures'] as $f) {
+        if ($f['trigger_km'] > $current) {
+            $kmLeft = $f['trigger_km'] - $current;
+            if ($kmLeft < 5000) return 'due soon: ' . $f['part'] . ' @ ' . number_format($f['trigger_km']) . ' km';
+            if ($kmLeft < 15000) return 'coming: ' . $f['part'] . ' @ ' . number_format($f['trigger_km']) . ' km';
+            return 'next: ' . $f['part'] . ' @ ' . number_format($f['trigger_km']) . ' km';
+        }
+    }
+    return '';
+}
+
+/**
+ * One CoverFlow spread. Full-bleed image, thin editorial overlay.
+ * data-index drives the 3D transform; data-active marks the front card.
+ */
+function magazine_card(array $c, int $index): string
+{
+    $img = $c['image_url'] ?? null;
+    $initials = htmlspecialchars(mb_substr($c['make'], 0, 1) . mb_substr(explode(' ', $c['model'])[0] ?? '', 0, 1));
+    $title = (int)$c['year'] . ' ' . htmlspecialchars($c['make'] . ' ' . $c['model']);
+    $imgSrc = $img ? htmlspecialchars($img) : '';
+
+    $imgDiv = $img
+        ? '<div class="magazine-card__media"><img src="' . $imgSrc . '" alt="' . $title . '" loading="lazy"></div>'
+        : '<div class="magazine-card__media magazine-card__media--placeholder"><span>' . $initials . '</span></div>';
+
+    return '
+    <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '" class="magazine-card surface" data-magazine-card data-index="' . $index . '" ' . ($index === 0 ? 'data-active' : '') . '>
+      ' . $imgDiv . '
+      <div class="magazine-card__overlay">
+        <span class="magazine-card__rank">#' . sprintf('%02d', $index + 1) . '</span>
+        <span class="magazine-card__title">' . $title . '</span>
+        <span class="magazine-card__price">' . number_format($c['price_czk']) . ' Kč</span>
+      </div>
+    </a>';
+}
+
+/**
+ * Detail rail for the active spread: the data-dense half of the magazine.
+ * Mirrors the longevity ring, TCO, market position, and next repair —
+ * the reasons you stop flipping.
+ */
+function magazine_active_detail(array $c, int $total): string
+{
+    $atomic = get_atomic_properties($c);
+    $rating = get_deal_rating($c);
+    $tco = $c['price_czk'] + (project_to_target($c)['total_remaining_czk'] ?? 0);
+    $market = market_badge($c['market']);
+    $urgency = next_urgency($c);
+    $title = (int)$c['year'] . ' ' . htmlspecialchars($c['make'] . ' ' . $c['model']);
+
+    $ring = '<span class="score-ring score-ring--lg">' . score_ring_inner($c['longevity_score']) . '</span>';
+
+    $stats = '';
+    $rows = [
+        ['TCO 200k', number_format($tco) . ' Kč'],
+        ['vs market', trim($market) ?: '—'],
+        ['repairs/yr', number_format($c['avg_annual_repair_czk']) . ' Kč'],
+        ['mileage', number_format($c['mileage_km']) . ' km'],
+        ['engine', $atomic['engine']],
+        ['timing', $atomic['timing']],
+        ['transmission', htmlspecialchars($c['transmission'])],
+        ['fuel', htmlspecialchars($c['fuel'])],
+    ];
+    foreach ($rows as $row) {
+        $val = $row[1];
+        $isHtml = $row[0] === 'vs market';
+        $stats .= '<div class="magazine-detail__row"><span class="magazine-detail__key">' . $row[0] . '</span><span class="magazine-detail__val">' . ($isHtml ? $val : htmlspecialchars(strip_tags($val))) . '</span></div>';
+    }
+
+    return '
+    <div class="magazine-detail__inner">
+      <div class="magazine-detail__left">
+        <div class="magazine-detail__ring">' . $ring . '</div>
+        <div class="magazine-detail__score-caption"><span class="u-text-mono">' . (int)$c['longevity_score'] . '</span> longevity</div>
+      </div>
+      <div class="magazine-detail__mid">
+        <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '" class="magazine-detail__title">' . $title . '</a>
+        <div class="magazine-detail__trim">' . htmlspecialchars($c['trim'] ?? '') . ' <span class="text-tertiary">·</span> ' . htmlspecialchars($atomic['engine']) . '</div>
+        <div class="magazine-detail__rating">' . ($rating['type'] !== 'standard' ? '<span class="tag ' . $rating['badge_class'] . '">' . htmlspecialchars($rating['label']) . '</span>' : '') . '</div>
+      </div>
+      <div class="magazine-detail__right">
+        <div class="magazine-detail__stats">' . $stats . '</div>
+        <div class="magazine-detail__urgency">' . $urgency . '</div>
+        <div class="magazine-detail__actions u-mt-3">
+          <a href="' . site_url('/car.php?id=' . urlencode($c['id'])) . '" class="btn-apply">Open dossier →</a>
+        </div>
+      </div>
+    </div>';
 }
 
 // ── Deal Carousel ────────────────────────────────────

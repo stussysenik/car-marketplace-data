@@ -6,7 +6,7 @@
  */
 ob_start();
 
-$view = $_GET['view'] ?? 'list';
+$view = $_GET['view'] ?? 'magazine';
 $preset = $f['preset'] ?? '';
 $sort = $_GET['sort'] ?? 'deal';
 $q = $f['q'] ?? ($f['search'] ?? '');
@@ -83,6 +83,7 @@ $resultCount = count($cars);
       <a href="<?= $qs(['view' => 'list']) ?>" class="view-pill <?= $view === 'list' ? 'view-pill--active' : '' ?>">list</a>
       <a href="<?= $qs(['view' => 'gallery']) ?>" class="view-pill <?= $view === 'gallery' ? 'view-pill--active' : '' ?>">cards</a>
       <a href="<?= $qs(['view' => 'reader']) ?>" class="view-pill <?= $view === 'reader' ? 'view-pill--active' : '' ?>">table</a>
+      <a href="<?= $qs(['view' => 'magazine']) ?>" class="view-pill <?= $view === 'magazine' ? 'view-pill--active' : '' ?>" title="3D magazine browse">magazine</a>
     </div>
   </form>
 
